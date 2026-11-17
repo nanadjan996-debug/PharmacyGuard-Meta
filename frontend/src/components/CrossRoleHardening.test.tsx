@@ -200,6 +200,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
   // =========================================================================
   describe('Operational Prescription Review & Escalation Resolution', () => {
     it('executes complete Staff review with mandatory rationale enforcement on high-severity findings', async () => {
+      window.history.pushState({}, '', '/?mode=hospital');
       localStorage.setItem('pharmacyguard_access_token', 'valid-staff-token');
       vi.spyOn(api.auth, 'me').mockResolvedValue(mockStaffUser);
       vi.spyOn(api.prescriptions, 'listQueue').mockResolvedValue([mockPrescriptionQueueItem]);
@@ -435,6 +436,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
     });
 
     it('evicts active session and redirects to LoginView when api.notifyUnauthorized() triggers', async () => {
+      window.history.pushState({}, '', '/?mode=hospital');
       localStorage.setItem('pharmacyguard_access_token', 'valid-staff-token');
       vi.spyOn(api.auth, 'me').mockResolvedValue(mockStaffUser);
       vi.spyOn(api.prescriptions, 'listQueue').mockResolvedValue([mockPrescriptionQueueItem]);
@@ -458,6 +460,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
     });
 
     it('handles network failure with retry option without crashing', async () => {
+      window.history.pushState({}, '', '/?mode=hospital');
       localStorage.setItem('pharmacyguard_access_token', 'valid-staff-token');
       vi.spyOn(api.auth, 'me').mockResolvedValueOnce(mockStaffUser);
       const listSpy = vi

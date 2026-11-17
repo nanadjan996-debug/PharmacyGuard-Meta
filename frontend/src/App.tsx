@@ -115,6 +115,10 @@ const MainLayout: React.FC = () => {
               <Stage1WorkspaceShell
                 workspace={activeWorkspace}
                 onNavigateWorkspace={navigateToWorkspace}
+                showHospitalQueue={typeof window !== 'undefined' && (
+                  new URLSearchParams(window.location.search).get('mode') === 'hospital' ||
+                  new URLSearchParams(window.location.search).get('queue') === 'hospital'
+                )}
               />
             ) : (
               <AccessDeniedView

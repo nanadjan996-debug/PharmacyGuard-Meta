@@ -5,6 +5,10 @@ services:
     plan: free
     region: oregon
     envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
       - key: AI_PROVIDER
         value: bedrock
       - key: AWS_ACCESS_KEY_ID

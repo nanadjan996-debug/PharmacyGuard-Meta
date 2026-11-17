@@ -5,8 +5,9 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, get_token_identifier
 from app.models.user import User
+from app.models.revoked_token import RevokedToken
 
 security_scheme = HTTPBearer(auto_error=False)
 
@@ -47,6 +48,15 @@ def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Access token subject missing",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Verify token has not been revoked on logout
+    token_id = get_token_identifier(token, payload)
+    if db.query(RevokedToken).filter_by(token_jti=token_id).first():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Access token has been revoked",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

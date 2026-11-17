@@ -39,7 +39,7 @@ describe('Stage 4 Phase 4.1: Education API Client Contract Alignment', () => {
     const result = await api.education.listCases();
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/v1/education/cases',
+      expect.stringContaining('/api/v1/education/cases'),
       expect.objectContaining({
         headers: expect.any(Headers),
       })
@@ -73,7 +73,7 @@ describe('Stage 4 Phase 4.1: Education API Client Contract Alignment', () => {
     const result = await api.education.getCaseDetail('CASE-BEG-01');
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/v1/education/cases/CASE-BEG-01',
+      expect.stringContaining('/api/v1/education/cases/CASE-BEG-01'),
       expect.anything()
     );
     expect(result).toEqual(mockDetail);
@@ -138,7 +138,7 @@ describe('Stage 4 Phase 4.1: Education API Client Contract Alignment', () => {
     const result = await api.education.submitAssessment('CASE-BEG-01', payload);
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/v1/education/cases/CASE-BEG-01/submit',
+      expect.stringContaining('/api/v1/education/cases/CASE-BEG-01/submit'),
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify(payload),
@@ -180,7 +180,7 @@ describe('Stage 4 Phase 4.1: Education API Client Contract Alignment', () => {
     const res1 = await api.education.listSubmissions();
     expect(fetchSpy).toHaveBeenNthCalledWith(
       1,
-      '/api/v1/education/submissions',
+      expect.stringContaining('/api/v1/education/submissions'),
       expect.anything()
     );
     expect(res1).toEqual(mockList);
@@ -189,7 +189,7 @@ describe('Stage 4 Phase 4.1: Education API Client Contract Alignment', () => {
     const res2 = await api.education.getHistory();
     expect(fetchSpy).toHaveBeenNthCalledWith(
       2,
-      '/api/v1/education/submissions',
+      expect.stringContaining('/api/v1/education/submissions'),
       expect.anything()
     );
     expect(res2).toEqual(mockList);
@@ -224,7 +224,7 @@ describe('Stage 4 Phase 4.1: Education API Client Contract Alignment', () => {
     const result = await api.education.getSubmissionDetail('sub-abc-123');
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/v1/education/submissions/sub-abc-123',
+      expect.stringContaining('/api/v1/education/submissions/sub-abc-123'),
       expect.anything()
     );
     expect(result).toEqual(mockDetail);

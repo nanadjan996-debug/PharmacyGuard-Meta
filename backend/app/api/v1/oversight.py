@@ -1,6 +1,9 @@
 """Chief Pharmacist oversight endpoints: escalations, override ledger, inventory adjustments, and audit log."""
 import json
+import logging
 from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_chief_pharmacist
@@ -243,9 +246,10 @@ def resolve_escalated_case(
         raise
     except Exception as exc:
         db.rollback()
+        logger.error("Escalation resolution database transaction failed: %s", str(exc), exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database transaction failed during escalation resolution: {str(exc)}",
+            detail="Database transaction failed during escalation resolution. Please try again.",
         )
 
     return EscalationResolutionResponse(

@@ -25,6 +25,12 @@ export const Stage1WorkspaceShell: React.FC<Stage1WorkspaceShellProps> = ({
   showHospitalQueue = false,
 }) => {
   const { user } = useAuth();
+  const isHospitalMode = showHospitalQueue || (
+    typeof window !== 'undefined' && (
+      new URLSearchParams(window.location.search).get('mode') === 'hospital' ||
+      new URLSearchParams(window.location.search).get('queue') === 'hospital'
+    )
+  );
   const [staffMode, setStaffMode] = useState<'counter' | 'scanner'>(() => {
     if (typeof window !== 'undefined' && window.location?.search) {
       const mode = new URLSearchParams(window.location.search).get('mode');
@@ -139,7 +145,7 @@ export const Stage1WorkspaceShell: React.FC<Stage1WorkspaceShellProps> = ({
       <div className="space-y-6">
         {/* Staff Pharmacist Workspaces */}
         {primaryRole === 'staff_pharmacist' && (
-          showHospitalQueue ? (
+          isHospitalMode ? (
             /* Hospital Inpatient Queue (Preserved for institutional approval phase) */
             <StaffPrescriptionWorkspace />
           ) : staffMode === 'scanner' ? (

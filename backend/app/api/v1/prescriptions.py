@@ -233,9 +233,10 @@ def review_prescription(
         raise
     except Exception as exc:
         db.rollback()
+        logger.error("Prescription review database transaction failed: %s", str(exc), exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database transaction failed during review submission: {str(exc)}",
+            detail="Database transaction failed during review submission. Please try again.",
         )
 
     return ReviewActionResponse(
@@ -422,9 +423,10 @@ async def verify_prescription(
     try:
         response = engine.verify(prescription_id=prescription_id, persist=True)
     except Exception as exc:
+        logger.error("Verification engine failure for prescription %s: %s", prescription_id, str(exc), exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Verification engine failure: {str(exc)}",
+            detail="Verification engine failure occurred while checking prescription.",
         )
 
     # Step 2: Generate non-authoritative clinical explanation via configured AI provider (Bedrock or Baseten)

@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
 from typing import Any, Optional
+import uuid
 import bcrypt
 import jwt
 from app.config import settings
@@ -38,6 +40,7 @@ def create_access_token(
         "role": role_list[0] if role_list else "unknown",  # Backwards compatibility
         "exp": expire,
         "iat": datetime.now(timezone.utc),
+        "jti": uuid.uuid4().hex,
     }
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
@@ -45,3 +48,13 @@ def create_access_token(
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate a JWT access token. Raises jwt.PyJWTError on failure."""
     return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+
+
+def get_token_identifier(token: str, payload: Optional[dict[str, Any]] = None) -> str:
+    """
+    Extract a unique deterministic identifier for token revocation checking.
+    Uses the token's jti claim if present, or SHA-256 hash of the token string.
+    """
+    if payload and "jti" in payload:
+        return str(payload["jti"])
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()

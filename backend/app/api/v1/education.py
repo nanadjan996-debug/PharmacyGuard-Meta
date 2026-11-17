@@ -1,6 +1,9 @@
 """Educational simulation and pharmacy student case evaluation API endpoints."""
 import json
+import logging
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_current_user, require_pharmacy_student
@@ -205,9 +208,10 @@ def submit_case_assessment(
         db.refresh(submission_record)
     except Exception as e:
         db.rollback()
+        logger.error("Student case submission database record failed: %s", str(e), exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to record student submission: {str(e)}",
+            detail="Failed to record student submission due to an internal server error.",
         )
 
     return StudentSubmissionResponse(

@@ -8,7 +8,8 @@ from app.core.init_db import _ensure_schema_columns
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Ensure database schema and migrations are verified on server startup."""
+    """Ensure production security invariants and database schema are verified on server startup."""
+    settings.validate_production_security()
     _ensure_schema_columns()
     yield
 

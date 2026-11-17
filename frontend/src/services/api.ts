@@ -38,7 +38,17 @@ import {
 } from '../types/api';
 
 const TOKEN_STORAGE_KEY = 'pharmacyguard_access_token';
-const API_BASE_URL = '/api/v1';
+
+/**
+ * Returns an absolute API base URL compatible with both standard browser
+ * environments and Node.js jsdom test runners.
+ */
+export const getApiBaseUrl = (): string => {
+  if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+    return `${window.location.origin}/api/v1`;
+  }
+  return 'http://localhost:8000/api/v1';
+};
 
 export class ApiError extends Error {
   public status: number;
@@ -148,7 +158,8 @@ class ApiClient {
    * Low-level fetch wrapper with typed error extraction and bearer token injection.
    */
   public async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+    const baseUrl = getApiBaseUrl();
+    const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
     const headers = new Headers(options.headers || {});
 
     // Inject Bearer token if present

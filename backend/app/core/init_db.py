@@ -55,6 +55,10 @@ def _ensure_schema_columns():
             if "confirmed_at" not in item_cols:
                 conn.execute(text("ALTER TABLE community_prescription_scan_items ADD COLUMN confirmed_at TIMESTAMP"))
 
+    if not insp.has_table("revoked_tokens"):
+        from app.models.revoked_token import RevokedToken
+        RevokedToken.__table__.create(bind=engine, checkfirst=True)
+
 
 def init_database() -> dict[str, int]:
     """Create all tables and seed initial synthetic benchmark data idempotently."""

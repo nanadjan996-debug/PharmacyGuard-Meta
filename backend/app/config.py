@@ -1,8 +1,11 @@
+import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 _ENV_FILE = _BACKEND_DIR / ".env"
+
+INSECURE_DEV_SECRET_KEY = "pharmacyguard-hackathon-insecure-dev-key-change-in-production"
 
 
 class Settings(BaseSettings):
@@ -10,11 +13,14 @@ class Settings(BaseSettings):
     VERSION: str = "0.1.0"
     API_V1_PREFIX: str = "/api/v1"
     
+    # Environment ("development", "staging", "production")
+    ENVIRONMENT: str = "development"
+    
     # SQLite Database URL
     DATABASE_URL: str = "sqlite:///./pharmacyguard.db"
     
-    # Security & JWT (Safe default for development / demo)
-    SECRET_KEY: str = "pharmacyguard-hackathon-insecure-dev-key-change-in-production"
+    # Security & JWT (Safe default for local development / demo only)
+    SECRET_KEY: str = INSECURE_DEV_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 12  # 12 hours
     
@@ -47,6 +53,27 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    def validate_production_security(self) -> None:
+        """
+        Validate production security invariants.
+        Refuses server startup if running in production with the hardcoded development secret.
+        """
+        is_production = (
+            self.ENVIRONMENT.lower() in ("production", "prod")
+            or bool(os.getenv("RENDER"))
+        )
+        is_insecure = (
+            not self.SECRET_KEY
+            or self.SECRET_KEY == INSECURE_DEV_SECRET_KEY
+            or len(self.SECRET_KEY) < 32
+        )
+        if is_production and is_insecure:
+            raise RuntimeError(
+                "CRITICAL SECURITY CONFIGURATION ERROR: PharmacyGuard cannot start in production "
+                "with an insecure or default SECRET_KEY. Set a cryptographically random SECRET_KEY "
+                "of at least 32 characters in your environment variables."
+            )
 
 
 settings = Settings()

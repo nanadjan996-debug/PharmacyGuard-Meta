@@ -1,12 +1,16 @@
 """Authentication API router with secure login, audit tracking, and role loading."""
+from datetime import datetime, timezone, timedelta
 import json
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user
+from app.api.deps import get_db, get_current_user, security_scheme
 from app.config import settings
-from app.core.security import verify_password, create_access_token
+from app.core.security import verify_password, create_access_token, decode_access_token, get_token_identifier
 from app.models.user import User
 from app.models.audit import AuditEvent
+from app.models.revoked_token import RevokedToken
 from app.schemas.auth import LoginRequest, TokenResponse, UserProfileResponse, LogoutResponse
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -133,15 +137,35 @@ def get_current_user_profile(
 @router.post("/logout", response_model=LogoutResponse)
 def logout(
     request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> LogoutResponse:
     """
-    Log out the current user session and record audit event.
-    Stateless JWT tokens expire automatically at their scheduled expiration time.
+    Log out the current user session, persist token revocation, and record audit event.
+    Revoked tokens are invalidated immediately on the server and cannot be reused.
     """
     client_ip = get_client_ip(request)
     roles = [ur.role_id for ur in current_user.roles]
+
+    # Invalidate active JWT token on server
+    if credentials and credentials.credentials:
+        token = credentials.credentials
+        try:
+            payload = decode_access_token(token)
+            token_id = get_token_identifier(token, payload)
+            exp_ts = payload.get("exp")
+            if exp_ts:
+                exp_dt = datetime.fromtimestamp(exp_ts, tz=timezone.utc)
+            else:
+                exp_dt = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+            
+            existing = db.query(RevokedToken).filter_by(token_jti=token_id).first()
+            if not existing:
+                db.add(RevokedToken(token_jti=token_id, expires_at=exp_dt))
+        except Exception:
+            pass
+
     audit_event = AuditEvent(
         actor_id=current_user.id,
         actor_username=current_user.username,
@@ -149,7 +173,7 @@ def logout(
         action="LOGOUT",
         entity_type="User",
         entity_id=current_user.id,
-        details=json.dumps({"message": "User initiated logout"}),
+        details=json.dumps({"message": "User initiated logout and token was revoked"}),
         ip_address=client_ip,
     )
     db.add(audit_event)

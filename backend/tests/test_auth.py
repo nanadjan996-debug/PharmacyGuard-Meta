@@ -155,6 +155,11 @@ def test_auth_me_and_logout(client):
     assert logout_res.status_code == 200
     assert logout_res.json()["status"] == "logged_out"
 
+    # Verify that the revoked token cannot be reused
+    post_logout_me = client.get("/api/v1/auth/me", headers=headers)
+    assert post_logout_me.status_code == 401
+    assert "revoked" in post_logout_me.json()["detail"].lower()
+
 
 def test_rbac_permission_matrix(client):
     """Verify role permissions across staff pharmacist, chief pharmacist, and student."""

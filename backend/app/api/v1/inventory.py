@@ -1,7 +1,10 @@
 """Inventory management APIs: listing, summary, detail, and atomic stock transactions."""
 from datetime import datetime, timezone
 import json
+import logging
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
@@ -330,9 +333,10 @@ def record_inventory_transaction(
         raise
     except Exception as exc:
         db.rollback()
+        logger.error("Inventory transaction database mutation failed: %s", str(exc), exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Database transaction failed during inventory mutation: {str(exc)}",
+            detail="Database transaction failed during inventory mutation. Please try again.",
         )
 
     return InventoryTransactionResponse(

@@ -13,6 +13,7 @@ from app.models.inventory import InventoryItem, InventoryTransaction
 from app.models.review import PharmacistReview, ReviewFinding, EscalationResolution
 from app.models.audit import AuditEvent
 from app.models.education import EducationalCase, StudentSubmission
+from app.models.revoked_token import RevokedToken
 from app.models.community import (
     CommunityConsultation,
     CommunityConsultationItem,
@@ -44,6 +45,7 @@ __all__ = [
     "AuditEvent",
     "EducationalCase",
     "StudentSubmission",
+    "RevokedToken",
     "CommunityConsultation",
     "CommunityConsultationItem",
     "CommunityFinding",
