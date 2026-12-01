@@ -1654,7 +1654,7 @@ export const CounterIntakeStudio: React.FC = () => {
         </div>
 
         {/* Right Column: Verification Results, Emergency Red Flags & Pharmacist Oversight (5 Cols) */}
-        <div className="lg:col-span-5 space-y-6 lg:sticky lg:top-6 self-start max-h-[calc(100vh-3rem)] overflow-y-auto pr-1">
+        <div className="lg:col-span-5 space-y-6 self-start">
           {activeConsultation ? (
             <div className="space-y-5">
               {/* Emergency Red Flag Alert Banner */}
