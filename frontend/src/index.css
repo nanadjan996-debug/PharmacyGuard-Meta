@@ -62,6 +62,7 @@
 }
 
 @layer utilities {
+  [class~="text-xs"],
   [class*="text-[9px]"],
   [class*="text-[10px]"],
   [class*="text-[10.5px]"],
