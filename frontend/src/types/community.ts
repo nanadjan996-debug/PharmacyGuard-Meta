@@ -72,6 +72,8 @@ export interface CommunityFinding {
 export interface CommunityConsultation {
   id: string;
   consultation_number: string;
+  patient_id?: string | null;
+  patient_name?: string | null;
   patient_identifier: string;
   status: ConsultationLifecycleState;
   age_years?: number | null;
@@ -108,6 +110,8 @@ export interface CommunityConsultation {
 }
 
 export interface ConsultationCreatePayload {
+  patient_id?: string | null;
+  patient_name?: string | null;
   patient_identifier: string;
   age_years?: number | null;
   age_months?: number | null;

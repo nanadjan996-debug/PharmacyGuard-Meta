@@ -1,4 +1,4 @@
-# PharmacyGuard — Clinical Pharmacy Decision Support & Simulation
+# PharmacyGuard â€” Clinical Pharmacy Decision Support & Simulation
 
 > **Meta Global AI Developer Hackathon Submission**  
 > *Track: Build for Your World / Healthcare & Clinical Systems*  
@@ -86,7 +86,7 @@ PharmacyGuard features an institutional, hospital-grade EHR interface specifical
    * **Left Column (7/12 width):** Prescribed medication order line items table + Deterministic safety verification findings with severity badges + Immutable audit history.
    * **Right Column (5/12 width):** Sticky **Meta Muse Spark Open** AI Copilot consultation card.
    * **Ergonomic Benefit:** Pharmacists can review orders and findings side-by-side with the AI's clinical explanations without vertical scrolling fatigue.
-   * **Alert-Prioritized Cognitive Ergonomics:** The AI panel prioritizes active clinical alerts (e.g., high-risk allergy cross-reactivity) with prominent severity cards while collapsing routine clean findings into a compact bar (`✓ N Routine Safety Checks Verified Clean (No Conflicts) [Show Details]`). This directly mitigates alert fatigue and keeps actionable clinical recommendations (e.g., non-beta-lactam alternatives) above the fold.
+   * **Alert-Prioritized Cognitive Ergonomics:** The AI panel prioritizes active clinical alerts (e.g., high-risk allergy cross-reactivity) with prominent severity cards while collapsing routine clean findings into a compact bar (`âœ“ N Routine Safety Checks Verified Clean (No Conflicts) [Show Details]`). This directly mitigates alert fatigue and keeps actionable clinical recommendations (e.g., non-beta-lactam alternatives) above the fold.
    * **Zero Hidden Data:** Patient demographics (Name, MRN, DOB, Gender, Weight, Height) and Prescriber context (Doctor, Clinic, Indication notes) remain 100% visible in a consolidated header strip.
 2. **Chief Pharmacist Executive Workstation:**
    * Softened medical cards tracking real-time inventory valuation ($2,414.40), stock deficits, pending escalations, and staff override records.
@@ -94,20 +94,28 @@ PharmacyGuard features an institutional, hospital-grade EHR interface specifical
 3. **Pharmacy Student Simulation Lab:**
    * Clean academic simulation suite with difficulty badges (`BEGINNER`, `INTERMEDIATE`, `ADVANCED`), structured learning objectives, and 50/30/20 rubric assessment.
 4. **Station Status & Global Advisory:**
-   * Hospital station indicator strip (`● Station Online`, `Safety Engine: Deterministic Active`, `Meta AI: Muse Spark Open`).
+   * Hospital station indicator strip (`â— Station Online`, `Safety Engine: Deterministic Active`, `Meta AI: Muse Spark Open`).
    * Subtle gradient advisory banner at the top keeping regulatory disclaimers legible without distracting from patient safety workflows.
 
 ---
 
-## Role-Based Workspaces & Demo Credentials
+## Role-Based Workspaces
 
-PharmacyGuard supports 3 distinct clinical personas authenticated via JWT:
+PharmacyGuard provides separate workspaces for pharmacy team members, Chief Pharmacists, and pharmacy students. Users sign in with credentials created for their pharmacy; access is based on the roles assigned to that user. Development seed accounts are for local testing only and are disabled in deployed environments.
 
-| Role | Username | Demo Password | Scope & Operational Authority |
-| :--- | :--- | :--- | :--- |
-| **Staff Pharmacist** | `pharmacist_demo` | `StaffDemoPassword2026!` | Verification queue, deterministic checks, Meta Muse Spark Open clinical explanations, review determinations (`Accept`, `Override` with mandatory rationale, `Escalate`). |
-| **Chief Pharmacist** | `chief_demo` | `ChiefDemoPassword2026!` | Escalated case resolution, audit ledger review, simulated inventory adjustments, restock tracking. |
-| **Pharmacy Student** | `student_demo` | `StudentDemoPassword2026!` | Case catalog, clinical assessment studio, automated 50/30/20 rubric evaluation, submission history. Read-only clinical actions. |
+### Pharmacy Administration
+
+Chief Pharmacists and users assigned the Pharmacy Administrator role can manage the operating pharmacy profile and staff accounts. Staff administration supports account provisioning, role assignment, and deactivation; passwords are hashed, changes are audited, and only the Chief Pharmacist can assign or manage Pharmacy Administrator and Chief Pharmacist access. Successful sign-ins update each staff member's last-login timestamp.
+
+### Patient Registry & Connected Dispensing
+
+Prescription scans can enter a dispensing transaction only after the pharmacist confirms all seven required prescription fields. Staff enter the quantity actually handed over, select the server-calculated FEFO allocation, and complete the transaction through the atomic stock-deduction workflow; a scan cannot be marked dispensed through a status-only action. Patient timelines include prescription scans matched to the registry by patient identifier.
+
+Customer-return and reversal events are quantity-bounded, idempotent, and audited. The Chief Pharmacist controls the pharmacy-wide return disposition: quarantine by default, or restock only when the source batch is eligible and unexpired. Staff cannot select a different disposition for an individual return; expired or quarantined batches remain quarantined. Inventory returns do not issue refunds.
+
+### Operational Reporting & Hardening
+
+The Chief Pharmacist workspace includes date-filtered operational reports covering consultations, prescription scans, dispensing, returns, inventory movements, pharmacist reviews, and audit activity. Reports are aggregate-only, use UTC date boundaries, and limit each request to 366 inclusive days; CSV exports contain the same summary data and no patient-level details. Report queries aggregate in the database, and audit-log requests are capped at 200 events.
 
 ---
 
@@ -139,29 +147,29 @@ To prevent demographic and ancestral pharmacotherapy mismatch, the clinical road
 * **Demographic Pre-Flight Constraints:** Ingested patient demographic and pharmacogenomic tags dynamically restrict the AI's retrieval window, ensuring population-specific evidence is prioritized.
 * **Mandatory Guideline Citation & Lineage Check:** Every AI therapeutic suggestion must cite the exact guideline organization, section, and publication year. If ungrounded, the assertion is blocked.
 
-📖 *Full architectural and clinical specification available in [CLINICAL_POPULATION_GUIDANCE_SPEC.md](docs/CLINICAL_POPULATION_GUIDANCE_SPEC.md).*
+ðŸ“– *Full architectural and clinical specification available in [CLINICAL_POPULATION_GUIDANCE_SPEC.md](docs/CLINICAL_POPULATION_GUIDANCE_SPEC.md).*
 
 ---
 
 ## Synthetic Benchmark Scenarios
 
 The database includes 5 realistic clinical scenarios demonstrating rule coverage:
-1. **Scenario 1 — Routine Maintenance (`RX-2026-0001`)**: Lisinopril 10mg for Essential Hypertension (`I10`). Evaluates all rules clean.
-2. **Scenario 2 — Indication Review Required (`RX-2026-0002`)**: Metformin 500mg BID without documented Type 2 Diabetes diagnosis (`E11.x`). Triggers indication review.
-3. **Scenario 3 — Severe Allergy Conflict (`RX-2026-0003`)**: Amoxicillin 500mg TID prescribed to patient with documented severe Penicillin anaphylaxis (bronchospasm). Triggers HIGH severity allergy conflict and AI clinical explanation.
-4. **Scenario 4 — Duplicate Systemic NSAIDs (`RX-2026-0004`)**: Concurrent Ketorolac 10mg and Ibuprofen 600mg. Triggers high-severity therapeutic duplication conflict.
-5. **Scenario 5 — Simulated Stock Shortage (`RX-2026-0005`)**: Cefdinir 300mg BID (quantity 20) with only 12 units on hand. Triggers inventory deficit alert.
+1. **Scenario 1 â€” Routine Maintenance (`RX-2026-0001`)**: Lisinopril 10mg for Essential Hypertension (`I10`). Evaluates all rules clean.
+2. **Scenario 2 â€” Indication Review Required (`RX-2026-0002`)**: Metformin 500mg BID without documented Type 2 Diabetes diagnosis (`E11.x`). Triggers indication review.
+3. **Scenario 3 â€” Severe Allergy Conflict (`RX-2026-0003`)**: Amoxicillin 500mg TID prescribed to patient with documented severe Penicillin anaphylaxis (bronchospasm). Triggers HIGH severity allergy conflict and AI clinical explanation.
+4. **Scenario 4 â€” Duplicate Systemic NSAIDs (`RX-2026-0004`)**: Concurrent Ketorolac 10mg and Ibuprofen 600mg. Triggers high-severity therapeutic duplication conflict.
+5. **Scenario 5 â€” Simulated Stock Shortage (`RX-2026-0005`)**: Cefdinir 300mg BID (quantity 20) with only 12 units on hand. Triggers inventory deficit alert.
 
 ---
 
 ## Automated Test Verification
 
-PharmacyGuard includes comprehensive unit, integration, and regression test suites with 100% pass rate:
+PharmacyGuard includes comprehensive unit, integration, and regression test suites:
 
-- **Backend Pytest Suite:** **114 passed, 0 failed** (FastAPI, SQLAlchemy, verification engine, Baseten client, RBAC, audit immutability).
-- **Frontend Vitest Suite:** **115 passed, 0 failed** across 9 test files (React 19, workspace shells, queue filters, review modals, AI explanation states).
-- **Total Tests:** **229 passing tests**.
-- **Production Build:** `npm run build` cleanly compiled (`tsc -b && vite build`, 0 errors in 31.5s).
+- **Backend Pytest Suite:** **192 passed, 0 failed** (FastAPI, SQLAlchemy, verification engine, RBAC, reporting, and audit immutability).
+- **Frontend Vitest Suite:** **143 passed, 0 failed** across 16 test files.
+- **Total Tests:** **335 passing tests**.
+- **Production Build:** `npm run build` completed (`tsc -b && vite build`); Vite reported the existing large-chunk advisory.
 
 ---
 
@@ -181,9 +189,9 @@ python -m venv .venv
 # On Linux/macOS:
 source .venv/bin/activate
 
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
-# Run full backend test suite (113 tests)
+# Run full backend test suite
 python -m pytest
 
 # Start backend server
@@ -195,7 +203,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 cd frontend
 npm install
 
-# Run frontend tests (114 tests)
+# Run frontend tests
 npm test
 
 # Build production bundle

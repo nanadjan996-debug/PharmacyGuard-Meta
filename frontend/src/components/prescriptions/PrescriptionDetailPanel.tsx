@@ -250,7 +250,7 @@ export const PrescriptionDetailPanel: React.FC<PrescriptionDetailPanelProps> = (
 
       <div className="px-4 sm:px-6 space-y-6">
         {/* Unified Patient Demographics & Prescriber Strip */}
-        <div className="p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 shadow-2xs">
+        <div className="p-4 sm:p-5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800 shadow-2xs">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 divide-y md:divide-y-0 md:divide-x divide-slate-200/80 dark:divide-slate-800">
             {/* Patient Identity */}
             <div className="space-y-2">
@@ -371,7 +371,7 @@ export const PrescriptionDetailPanel: React.FC<PrescriptionDetailPanelProps> = (
                   <div className="flex items-center space-x-2">
                     <ShieldAlert className="w-4 h-4 text-sky-600 dark:text-sky-400" />
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                      Deterministic Verification Findings ({prescription.findings.length})
+                      Safety check results ({prescription.findings.length})
                     </h3>
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">

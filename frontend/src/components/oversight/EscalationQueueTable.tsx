@@ -18,6 +18,7 @@ import { SeverityBadge } from '../common/SeverityBadge';
 import { SkeletonLoader } from '../common/SkeletonLoader';
 import { EmptyState } from '../common/EmptyState';
 import { EscalationResolutionModal } from './EscalationResolutionModal';
+import { humanizeLabel } from '../../utils/display';
 
 interface EscalationQueueTableProps {
   onInspectPrescription?: (prescriptionId: string) => void;
@@ -72,7 +73,7 @@ export const EscalationQueueTable: React.FC<EscalationQueueTableProps> = ({
 
   const handleResolutionSuccess = (res: EscalationResolutionResponse) => {
     setSuccessBanner(
-      `Prescription ${res.prescription_number} successfully resolved via ${res.resolution_action.replace(/_/g, ' ')}.`
+      `Prescription ${res.prescription_number} was resolved: ${humanizeLabel(res.resolution_action)}.`
     );
     fetchEscalations(true);
   };
@@ -115,14 +116,14 @@ export const EscalationQueueTable: React.FC<EscalationQueueTableProps> = ({
   return (
     <div className="space-y-6" data-testid="escalations-workstation">
       {/* Workstation Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-orange-50/70 via-white to-amber-50/40 dark:from-slate-850 dark:to-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-orange-50/70 via-white to-amber-50/40 dark:from-slate-800 dark:to-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <ShieldAlert className="w-5 h-5 text-orange-600 dark:text-orange-400" />
-            Chief Pharmacist Escalation Workstation
+            Chief Pharmacist escalations
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-1">
-            Clinical holds requiring administrative determination, safety override approval, or prescriber consultation.
+            Cases needing a Chief Pharmacist review or contact with the prescriber.
           </p>
         </div>
         <div className="flex items-center gap-3">

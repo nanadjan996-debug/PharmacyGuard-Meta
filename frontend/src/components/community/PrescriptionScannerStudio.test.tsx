@@ -57,6 +57,22 @@ const mockScan: CommunityPrescriptionScan = {
   ],
 };
 
+const mockDispensingTransaction = {
+  id: 'dispense-001',
+  transaction_number: 'DSP-2026-0001',
+  patient_name: 'SYN-RX-001',
+  prescription_scan_id: 'scan-001',
+  status: 'APPROVED_FOR_DISPENSING' as const,
+  authorized_by_name: 'Pharmacist',
+  supervising_pharmacist_pin: 'PHARM-001',
+  authorized_at: '2026-11-12T02:00:00Z',
+  total_amount_cents: 0,
+  payment_status: 'PAID' as const,
+  items: [],
+  created_at: '2026-11-12T02:00:00Z',
+  updated_at: '2026-11-12T02:00:00Z',
+};
+
 describe('PharmacyGuard Workflow B: PrescriptionScannerStudio', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -73,10 +89,7 @@ describe('PharmacyGuard Workflow B: PrescriptionScannerStudio', () => {
         },
       ],
     });
-    vi.spyOn(api.community, 'dispensePrescription').mockResolvedValue({
-      ...mockScan,
-      status: 'DISPENSED',
-    });
+    vi.spyOn(api.dispensing, 'createFromScan').mockResolvedValue(mockDispensingTransaction);
   });
 
   it('renders Prescription Scanner Studio with title, image viewer canvas, and 7-field confirmation gate', async () => {
@@ -129,7 +142,7 @@ describe('PharmacyGuard Workflow B: PrescriptionScannerStudio', () => {
       expect(
         screen.getByText(/7-Field Human Confirmation Gate locked successfully/i)
       ).toBeInTheDocument();
-      expect(screen.getByText(/Record Dispensing & Complete/i)).toBeInTheDocument();
+      expect(screen.getByText(/Begin Connected FEFO Handover/i)).toBeInTheDocument();
     });
   });
 
@@ -163,15 +176,16 @@ describe('PharmacyGuard Workflow B: PrescriptionScannerStudio', () => {
     render(<PrescriptionScannerStudio />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Record Dispensing & Complete/i)).toBeInTheDocument();
+      expect(screen.getByText(/Begin Connected FEFO Handover/i)).toBeInTheDocument();
     });
 
-    const dispenseBtn = screen.getByRole('button', { name: /Record Dispensing & Complete/i });
+    const dispenseBtn = screen.getByRole('button', { name: /Begin Connected FEFO Handover/i });
     fireEvent.click(dispenseBtn);
 
     await waitFor(() => {
-      expect(api.community.dispensePrescription).toHaveBeenCalledWith('scan-001');
-      expect(screen.getByText(/Prescription marked as DISPENSED/i)).toBeInTheDocument();
+      expect(api.dispensing.createFromScan).toHaveBeenCalledWith('scan-001');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(screen.getByText(/Connected FEFO Dispensing/i)).toBeInTheDocument();
     });
   });
 

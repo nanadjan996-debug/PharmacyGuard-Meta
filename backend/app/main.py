@@ -3,14 +3,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.api.v1.router import api_router
-from app.core.init_db import _ensure_schema_columns
+from app.core.init_db import ensure_runtime_schema
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Ensure production security invariants and database schema are verified on server startup."""
+    """Ensure production security invariants and database schema/triggers are verified on startup."""
     settings.validate_production_security()
-    _ensure_schema_columns()
+    ensure_runtime_schema()
     yield
 
 
@@ -29,12 +29,7 @@ app = FastAPI(
 # Cross-Origin Request configuration for local Vite development
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

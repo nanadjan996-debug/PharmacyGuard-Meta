@@ -4,8 +4,9 @@ import logging
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import case, func
+from sqlalchemy.orm import Session, joinedload
 from app.api.deps import get_db, require_chief_pharmacist
 from app.models.user import User
 from app.models.prescription import Prescription
@@ -360,7 +361,7 @@ def adjust_inventory_quantity(
 
 @router.get("/audit-log")
 def get_audit_log(
-    limit: int = 50,
+    limit: int = Query(default=50, ge=1, le=200),
     current_user: User = Depends(require_chief_pharmacist),
     db: Session = Depends(get_db),
 ):
@@ -382,11 +383,18 @@ def get_audit_log(
             "action": e.action,
             "entity_type": e.entity_type,
             "entity_id": e.entity_id,
-            "details": json.loads(e.details) if e.details.startswith("{") else e.details,
+            "details": _parse_audit_details(e.details),
             "ip_address": e.ip_address,
         }
         for e in events
     ]
+
+
+def _parse_audit_details(details: str):
+    try:
+        return json.loads(details)
+    except json.JSONDecodeError:
+        return details
 
 
 @router.get("/inventory-exceptions", response_model=list[InventoryExceptionItem])
@@ -441,16 +449,21 @@ def get_workflow_summary(
     Retrieve high-level prescription workflow counts and department distribution.
     Chief Pharmacist ONLY.
     """
-    prescriptions = db.query(Prescription).all()
-    status_counts = {"pending": 0, "reviewed": 0, "overridden": 0, "escalated": 0, "resolved": 0}
-    dept_counts = {}
-    for rx in prescriptions:
-        status_counts[rx.status] = status_counts.get(rx.status, 0) + 1
-        dept_counts[rx.prescriber_department] = dept_counts.get(rx.prescriber_department, 0) + 1
+    status_counts = dict(
+        db.query(Prescription.status, func.count(Prescription.id))
+        .group_by(Prescription.status)
+        .all()
+    )
+    dept_counts = dict(
+        db.query(Prescription.prescriber_department, func.count(Prescription.id))
+        .group_by(Prescription.prescriber_department)
+        .all()
+    )
+    total_prescriptions = sum(status_counts.values())
 
     return {
         "status": "success",
-        "total_prescriptions": len(prescriptions),
+        "total_prescriptions": total_prescriptions,
         "status_distribution": status_counts,
         "department_distribution": dept_counts,
         "unresolved_escalations_count": db.query(EscalationResolution).filter_by(resolved_at=None).count(),
@@ -469,13 +482,40 @@ def get_chief_dashboard(
     Chief Pharmacist ONLY.
     """
     # 1. Inventory aggregates
-    items = db.query(InventoryItem).all()
-    total_items = len(items)
-    total_units = sum(i.quantity_on_hand for i in items)
-    out_of_stock = sum(1 for i in items if i.quantity_on_hand == 0)
-    low_stock = sum(1 for i in items if 0 < i.quantity_on_hand <= i.reorder_threshold)
-    adequate_stock = sum(1 for i in items if i.quantity_on_hand > i.reorder_threshold)
-    total_value_cents = sum(i.quantity_on_hand * i.unit_cost_cents for i in items)
+    (
+        total_items,
+        total_units,
+        out_of_stock,
+        low_stock,
+        adequate_stock,
+        total_value_cents,
+    ) = db.query(
+        func.count(InventoryItem.id),
+        func.coalesce(func.sum(InventoryItem.quantity_on_hand), 0),
+        func.coalesce(func.sum(case((InventoryItem.quantity_on_hand == 0, 1), else_=0)), 0),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        (InventoryItem.quantity_on_hand > 0)
+                        & (InventoryItem.quantity_on_hand <= InventoryItem.reorder_threshold),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ),
+        func.coalesce(
+            func.sum(
+                case((InventoryItem.quantity_on_hand > InventoryItem.reorder_threshold, 1), else_=0)
+            ),
+            0,
+        ),
+        func.coalesce(
+            func.sum(InventoryItem.quantity_on_hand * InventoryItem.unit_cost_cents), 0
+        ),
+    ).one()
 
     inv_summary = InventorySummaryResponse(
         total_items=total_items,
@@ -488,29 +528,38 @@ def get_chief_dashboard(
 
     # 2. Exceptions
     exceptions_list = []
-    for i in items:
-        if i.quantity_on_hand <= i.reorder_threshold:
-            is_out = i.quantity_on_hand == 0
-            exceptions_list.append(
-                InventoryExceptionItem(
-                    inventory_item_id=i.id,
-                    medication_id=i.medication_id,
-                    generic_name=i.medication.generic_name,
-                    brand_name=i.medication.brand_name,
-                    location=i.location,
-                    quantity_on_hand=i.quantity_on_hand,
-                    reorder_threshold=i.reorder_threshold,
-                    deficit=max(0, i.reorder_threshold - i.quantity_on_hand),
-                    stock_status="OUT_OF_STOCK" if is_out else "LOW_STOCK",
-                    severity="HIGH" if is_out else "MODERATE",
-                )
+    exception_items = (
+        db.query(InventoryItem)
+        .options(joinedload(InventoryItem.medication))
+        .filter(InventoryItem.quantity_on_hand <= InventoryItem.reorder_threshold)
+        .all()
+    )
+    for i in exception_items:
+        is_out = i.quantity_on_hand == 0
+        exceptions_list.append(
+            InventoryExceptionItem(
+                inventory_item_id=i.id,
+                medication_id=i.medication_id,
+                generic_name=i.medication.generic_name,
+                brand_name=i.medication.brand_name,
+                location=i.location,
+                quantity_on_hand=i.quantity_on_hand,
+                reorder_threshold=i.reorder_threshold,
+                deficit=max(0, i.reorder_threshold - i.quantity_on_hand),
+                stock_status="OUT_OF_STOCK" if is_out else "LOW_STOCK",
+                severity="HIGH" if is_out else "MODERATE",
             )
+        )
 
     # 3. Workflow metrics
-    prescriptions = db.query(Prescription).all()
     workflow_counts = {"pending": 0, "reviewed": 0, "overridden": 0, "escalated": 0, "resolved": 0}
-    for rx in prescriptions:
-        workflow_counts[rx.status] = workflow_counts.get(rx.status, 0) + 1
+    workflow_counts.update(
+        dict(
+            db.query(Prescription.status, func.count(Prescription.id))
+            .group_by(Prescription.status)
+            .all()
+        )
+    )
 
     pending_escalations = db.query(EscalationResolution).filter_by(resolved_at=None).count()
     total_overrides = db.query(PharmacistReview).filter_by(action="OVERRIDE").count()

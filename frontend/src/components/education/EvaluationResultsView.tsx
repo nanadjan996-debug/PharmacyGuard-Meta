@@ -19,6 +19,7 @@ import { StudentSubmissionResponse } from '../../types/api';
 import { SeverityBadge } from '../common/SeverityBadge';
 import { Button } from '../common/Button';
 import { ClinicalReportModal } from './ClinicalReportModal';
+import { humanizeLabel } from '../../utils/display';
 
 export interface EvaluationResultsViewProps {
   submission: StudentSubmissionResponse;
@@ -298,7 +299,7 @@ export const EvaluationResultsView: React.FC<EvaluationResultsViewProps> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                      {issue.replace(/_/g, ' ')}
+                      {humanizeLabel(issue)}
                     </span>
                   ))}
                 </div>
@@ -321,7 +322,7 @@ export const EvaluationResultsView: React.FC<EvaluationResultsViewProps> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
                     >
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
-                      {issue.replace(/_/g, ' ')}
+                      {humanizeLabel(issue)}
                     </span>
                   ))}
                 </div>
@@ -342,7 +343,7 @@ export const EvaluationResultsView: React.FC<EvaluationResultsViewProps> = ({
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-800 border border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
                     >
                       <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                      {issue.replace(/_/g, ' ')}
+                      {humanizeLabel(issue)}
                     </span>
                   ))}
                 </div>
@@ -385,7 +386,7 @@ export const EvaluationResultsView: React.FC<EvaluationResultsViewProps> = ({
                     {feedback.correctly_identified_reasoning_elements.map((elem, i) => (
                       <li key={i} className="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                        <span>{elem.replace(/_/g, ' ')}</span>
+                        <span>{humanizeLabel(elem)}</span>
                       </li>
                     ))}
                   </ul>
@@ -401,7 +402,7 @@ export const EvaluationResultsView: React.FC<EvaluationResultsViewProps> = ({
                     {feedback.missed_reasoning_elements.map((elem, i) => (
                       <li key={i} className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                        <span>{elem.replace(/_/g, ' ')}</span>
+                        <span>{humanizeLabel(elem)}</span>
                       </li>
                     ))}
                   </ul>

@@ -26,6 +26,8 @@ def test_valid_login_staff_pharmacist(client, db_session):
     assert data["token_type"] == "bearer"
     assert data["user"]["username"] == "pharmacist_demo"
     assert "staff_pharmacist" in data["user"]["roles"]
+    user = db_session.query(User).filter_by(username="pharmacist_demo").one()
+    assert user.last_login_at is not None
 
     # Verify audit event recorded without password or token
     audit = (
@@ -54,6 +56,26 @@ def test_valid_login_chief_and_student(client):
     )
     assert student_res.status_code == 200
     assert "pharmacy_student" in student_res.json()["user"]["roles"]
+
+
+def test_demo_accounts_are_rejected_in_deployed_environments(client, monkeypatch, db_session):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"username": "chief_demo", "password": "ChiefDemoPassword2026!"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid username or password"
+    audit = (
+        db_session.query(AuditEvent)
+        .filter_by(actor_username="chief_demo", action="LOGIN_FAILED")
+        .order_by(AuditEvent.timestamp.desc())
+        .first()
+    )
+    assert audit is not None
+    assert '"reason": "demo_account_disabled"' in audit.details
 
 
 def test_login_invalid_password_returns_generic_error(client, db_session):

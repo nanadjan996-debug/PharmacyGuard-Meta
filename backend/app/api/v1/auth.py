@@ -1,12 +1,16 @@
 """Authentication API router with secure login, audit tracking, and role loading."""
 from datetime import datetime, timezone, timedelta
 import json
+import logging
+import os
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_current_user, security_scheme
 from app.config import settings
+from app.core.http import get_client_ip
 from app.core.security import verify_password, create_access_token, decode_access_token, get_token_identifier
 from app.models.user import User
 from app.models.audit import AuditEvent
@@ -16,14 +20,42 @@ from app.schemas.auth import LoginRequest, TokenResponse, UserProfileResponse, L
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
-def get_client_ip(request: Request) -> str | None:
-    """Safely extract client IP from forward headers or request client."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if request.client:
-        return request.client.host
-    return None
+logger = logging.getLogger(__name__)
+
+
+def _is_login_locked_out(db: Session, username: str) -> bool:
+    """
+    True when the username has reached the failed-login limit within the lockout window.
+    Only failures after the most recent successful login are counted. Backed by the
+    audit log so the limit holds across worker processes and restarts.
+    """
+    window_start = datetime.now(timezone.utc) - timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
+    last_success = (
+        db.query(func.max(AuditEvent.timestamp))
+        .filter(AuditEvent.actor_username == username, AuditEvent.action == "LOGIN_SUCCESS")
+        .scalar()
+    )
+    since = window_start
+    if last_success is not None:
+        last_success = last_success.replace(tzinfo=timezone.utc) if last_success.tzinfo is None else last_success
+        since = max(window_start, last_success)
+    failures = (
+        db.query(func.count(AuditEvent.id))
+        .filter(
+            AuditEvent.actor_username == username,
+            AuditEvent.action == "LOGIN_FAILED",
+            AuditEvent.timestamp > since,
+        )
+        .scalar()
+    )
+    return (failures or 0) >= settings.LOGIN_MAX_FAILED_ATTEMPTS
+
+
+def _purge_expired_revoked_tokens(db: Session) -> None:
+    """Delete revoked-token rows whose JWTs have already expired (they can no longer be replayed)."""
+    db.query(RevokedToken).filter(RevokedToken.expires_at < datetime.now(timezone.utc)).delete(
+        synchronize_session=False
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -38,6 +70,13 @@ def login(
     Records all successful and failed login attempts in the audit log without sensitive credentials.
     """
     client_ip = get_client_ip(request)
+    if _is_login_locked_out(db, login_data.username):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Try again later.",
+            headers={"Retry-After": str(settings.LOGIN_LOCKOUT_MINUTES * 60)},
+        )
+
     user = db.query(User).filter_by(username=login_data.username).first()
 
     # Generic rejection for unknown user or incorrect password (prevents username enumeration)
@@ -53,6 +92,30 @@ def login(
             ip_address=client_ip,
         )
         db.add(audit_event)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    is_deployed_environment = (
+        settings.ENVIRONMENT.lower() in ("production", "prod", "staging")
+        or bool(os.getenv("RENDER"))
+    )
+    if user.is_demo and is_deployed_environment:
+        db.add(
+            AuditEvent(
+                actor_id=None,
+                actor_username=user.username,
+                actor_role="unauthenticated",
+                action="LOGIN_FAILED",
+                entity_type="User",
+                entity_id=user.id,
+                details=json.dumps({"reason": "demo_account_disabled"}),
+                ip_address=client_ip,
+            )
+        )
         db.commit()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -88,6 +151,8 @@ def login(
         username=user.username,
         roles=roles,
     )
+
+    user.last_login_at = datetime.now(timezone.utc)
 
     # Record successful login in audit log (never store password or token!)
     audit_event = AuditEvent(
@@ -164,7 +229,14 @@ def logout(
             if not existing:
                 db.add(RevokedToken(token_jti=token_id, expires_at=exp_dt))
         except Exception:
-            pass
+            # Fail closed: do not report a successful logout if the token could not be revoked.
+            logger.error("Failed to revoke access token on logout", exc_info=True)
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Logout could not be completed. Please try again.",
+            )
+    _purge_expired_revoked_tokens(db)
 
     audit_event = AuditEvent(
         actor_id=current_user.id,

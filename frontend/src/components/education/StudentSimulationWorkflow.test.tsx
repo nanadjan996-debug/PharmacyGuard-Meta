@@ -50,7 +50,6 @@ const createMockAuth = (user: UserProfileResponse): AuthContextType => ({
   error: null,
   login: vi.fn(),
   logout: vi.fn(),
-  switchRole: vi.fn(),
   clearError: vi.fn(),
   hasRole: (r: string) => user.roles.includes(r as any),
 });
@@ -301,7 +300,7 @@ describe('PharmacyGuard Stage 4: Student Simulation Workspace Integration', () =
     expect(screen.getByTestId('score-determination')).toHaveTextContent('50 / 50 pts');
     expect(screen.getByTestId('score-issues')).toHaveTextContent('30 / 30 pts');
     expect(screen.getByTestId('score-reasoning')).toHaveTextContent('15 / 20 pts');
-    expect(screen.getByTestId('correctly-identified-issues')).toHaveTextContent('ALLERGY CROSS REACTIVITY');
+    expect(screen.getByTestId('correctly-identified-issues')).toHaveTextContent('Allergy Cross Reactivity');
     expect(screen.getByTestId('expert-clinical-rationale')).toHaveTextContent(/Beta-lactam antibiotics share structural determinants/);
 
     // STEP 6: Navigate to Submission History
@@ -347,8 +346,8 @@ describe('PharmacyGuard Stage 4: Student Simulation Workspace Integration', () =
     render(<Stage1WorkspaceShell workspace="student" />);
 
     // Check workstation header and station online badge
-    expect(screen.getByRole('heading', { level: 2, name: /Pharmacy Student Workstation/i })).toBeInTheDocument();
-    expect(screen.getByText('Station Online')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /Pharmacy Student workspace/i })).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
 
     // Check student simulation workspace is rendered
     expect(screen.getByTestId('student-simulation-workspace')).toBeInTheDocument();
@@ -363,8 +362,8 @@ describe('PharmacyGuard Stage 4: Student Simulation Workspace Integration', () =
 
     render(<Stage1WorkspaceShell workspace="staff" />);
 
-    expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist Workstation/i })).toBeInTheDocument();
-    expect(screen.getByText('Station Online')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist workspace/i })).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
     // Does not render student workspace
     expect(screen.queryByTestId('student-simulation-workspace')).not.toBeInTheDocument();
   });
@@ -377,8 +376,8 @@ describe('PharmacyGuard Stage 4: Student Simulation Workspace Integration', () =
 
     render(<Stage1WorkspaceShell workspace="chief" />);
 
-    expect(screen.getByRole('heading', { level: 2, name: /Chief Pharmacist Workstation/i })).toBeInTheDocument();
-    expect(screen.getByText('Station Online')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /Chief Pharmacist workspace/i })).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(screen.getByTestId('chief-oversight-workspace')).toBeInTheDocument();
     // Does not render student workspace
     expect(screen.queryByTestId('student-simulation-workspace')).not.toBeInTheDocument();
@@ -419,8 +418,7 @@ describe('PharmacyGuard Stage 4: Student Simulation Workspace Integration', () =
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
-      expect(screen.getByText(/HTTP 403 · ACCESS CONTROL REJECTION/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
     });
   });
 
@@ -432,8 +430,7 @@ describe('PharmacyGuard Stage 4: Student Simulation Workspace Integration', () =
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
-      expect(screen.getByText(/HTTP 403 · ACCESS CONTROL REJECTION/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
     });
   });
 });

@@ -21,6 +21,7 @@ import {
 } from '../../types/api';
 import { Button } from '../common/Button';
 import { SkeletonLoader } from '../common/SkeletonLoader';
+import { humanizeLabel } from '../../utils/display';
 
 export interface AssessmentStudioProps {
   caseId: string;
@@ -238,8 +239,8 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
             <GraduationCap className="w-5 h-5 text-indigo-500 shrink-0" />
             {caseDetail.title}
           </h1>
-          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md self-start md:self-auto">
-            Category: {caseDetail.category.replace(/_/g, ' ')}
+          <span className="text-xs font-medium text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md self-start md:self-auto">
+            Category: {humanizeLabel(caseDetail.category)}
           </span>
         </div>
 
@@ -279,7 +280,7 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
               {caseDetail.prescription_summary}
             </div>
             <div className="space-y-1.5 pt-2">
-              <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+              <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-slate-400" />
                 Clinical Presentation & Context
               </div>
@@ -304,7 +305,7 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
                 key={i}
                 className="text-xs text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 p-2.5 rounded-lg border border-slate-200/80 dark:border-slate-800 flex items-start gap-2"
               >
-                <span className="font-semibold text-indigo-500">{i + 1}.</span>
+                <span className="font-semibold text-indigo-700 dark:text-indigo-300">{i + 1}.</span>
                 <span>{obj}</span>
               </li>
             ))}
@@ -349,16 +350,16 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
           {/* Section 1: Determination Selector */}
           <div className="space-y-3">
             <label className="block text-sm font-semibold text-slate-900 dark:text-white">
-              1. Clinical Review Determination <span className="text-red-500">*</span>
+              1. Clinical Review Determination <span className="text-red-700 dark:text-red-400">*</span>
             </label>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Select the primary verification action warranted for this patient order:
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" role="radiogroup" aria-label="Clinical Determination">
               {caseDetail.available_determinations.map((detKey) => {
                 const info = DETERMINATION_LABELS[detKey] || {
-                  title: detKey.replace(/_/g, ' '),
+                  title: humanizeLabel(detKey),
                   subtitle: 'Clinical determination action',
                 };
                 const isSelected = selectedDetermination === detKey;
@@ -392,7 +393,7 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
                           {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                         </div>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                      <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 line-clamp-2 leading-relaxed">
                         {info.subtitle}
                       </p>
                     </div>
@@ -406,7 +407,7 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
           <div className="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between gap-2">
               <label className="block text-sm font-semibold text-slate-900 dark:text-white">
-                2. Identified Clinical Issue Categories <span className="text-xs font-normal text-slate-400">(Multi-select all that apply)</span>
+                2. Identified Clinical Issue Categories <span className="text-xs font-normal text-slate-600 dark:text-slate-400">(Multi-select all that apply)</span>
               </label>
               <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
                 {selectedIssues.length} selected
@@ -439,7 +440,7 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
                       <div className="text-xs font-semibold text-slate-900 dark:text-white">
                         {cat.label}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
                         {cat.description}
                       </div>
                     </div>
@@ -453,11 +454,11 @@ export const AssessmentStudio: React.FC<AssessmentStudioProps> = ({
           <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="student-reasoning-input" className="block text-sm font-semibold text-slate-900 dark:text-white">
-                3. Clinical Rationale & Recommendation <span className="text-red-500">*</span>
+                3. Clinical Rationale & Recommendation <span className="text-red-700 dark:text-red-400">*</span>
               </label>
               <div
                 className={`text-xs font-mono font-medium ${
-                  isReasoningValid ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
+                  isReasoningValid ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400'
                 }`}
                 data-testid="reasoning-character-counter"
               >

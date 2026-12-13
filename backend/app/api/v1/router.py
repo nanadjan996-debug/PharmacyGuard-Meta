@@ -8,6 +8,12 @@ from app.api.v1.oversight import router as oversight_router
 from app.api.v1.education import router as education_router
 from app.api.v1.inventory import router as inventory_router
 from app.api.v1.community import router as community_router
+from app.api.v1.patients import router as patients_router
+from app.api.v1.pharmacy import router as pharmacy_router
+from app.api.v1.inventory_v2 import router as inventory_v2_router
+from app.api.v1.dispensing import router as dispensing_router
+from app.api.v1.staff import router as staff_router
+from app.api.v1.reports import router as reports_router
 
 api_router = APIRouter()
 
@@ -30,3 +36,9 @@ api_router.include_router(oversight_router)
 api_router.include_router(education_router)
 api_router.include_router(inventory_router)
 api_router.include_router(community_router)
+api_router.include_router(patients_router)
+api_router.include_router(pharmacy_router)
+api_router.include_router(inventory_v2_router)
+api_router.include_router(dispensing_router)
+api_router.include_router(staff_router)
+api_router.include_router(reports_router)

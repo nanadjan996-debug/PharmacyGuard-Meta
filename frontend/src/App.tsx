@@ -5,6 +5,7 @@ import { Header } from './components/common/Header';
 import { LoginView } from './components/auth/LoginView';
 import { Stage1WorkspaceShell } from './components/dashboard/Stage1WorkspaceShell';
 import { AccessDeniedView } from './components/common/AccessDeniedView';
+import { PharmacyAdministrationWorkspace } from './components/administration/PharmacyAdministrationWorkspace';
 import { Loader2 } from 'lucide-react';
 import { UserRole } from './types/api';
 
@@ -75,7 +76,7 @@ const MainLayout: React.FC = () => {
       return user.roles.includes('chief_pharmacist');
     }
     if (activeWorkspace === 'staff') {
-      return user.roles.includes('staff_pharmacist') || user.roles.includes('chief_pharmacist');
+      return user.roles.includes('staff_pharmacist') || user.roles.includes('chief_pharmacist') || user.roles.includes('pharmacy_admin');
     }
     if (activeWorkspace === 'student') {
       return user.roles.includes('pharmacy_student');
@@ -93,7 +94,7 @@ const MainLayout: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-6 text-slate-500 font-sans">
         <Loader2 className="w-8 h-8 animate-spin text-emerald-600 mb-3" />
-        <p className="text-xs font-mono tracking-wider uppercase">Loading PharmacyGuard Workstation...</p>
+        <p className="text-sm">Loading your workspace...</p>
       </div>
     );
   }
@@ -112,14 +113,20 @@ const MainLayout: React.FC = () => {
           />
           <main className="flex-1 flex flex-col">
             {isAuthorized ? (
-              <Stage1WorkspaceShell
-                workspace={activeWorkspace}
-                onNavigateWorkspace={navigateToWorkspace}
-                showHospitalQueue={typeof window !== 'undefined' && (
-                  new URLSearchParams(window.location.search).get('mode') === 'hospital' ||
-                  new URLSearchParams(window.location.search).get('queue') === 'hospital'
-                )}
-              />
+              activeWorkspace === 'staff' &&
+              user?.roles.includes('pharmacy_admin') &&
+              !user.roles.some((role) => ['staff_pharmacist', 'chief_pharmacist', 'pharmacy_student'].includes(role))
+                ? <PharmacyAdministrationWorkspace />
+                : (
+                  <Stage1WorkspaceShell
+                    workspace={activeWorkspace}
+                    onNavigateWorkspace={navigateToWorkspace}
+                    showHospitalQueue={typeof window !== 'undefined' && (
+                      new URLSearchParams(window.location.search).get('mode') === 'hospital' ||
+                      new URLSearchParams(window.location.search).get('queue') === 'hospital'
+                    )}
+                  />
+                )
             ) : (
               <AccessDeniedView
                 requestedWorkspace={activeWorkspace}
@@ -138,10 +145,8 @@ const MainLayout: React.FC = () => {
       {/* Persistent System Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-3 px-4 sm:px-6 text-center text-xs text-slate-500 dark:text-slate-400">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>PharmacyGuard · AI Clinical Verification Agent</span>
-          <span className="font-mono text-[11px]">
-            API Backend: <span className="text-emerald-600 dark:text-emerald-400">Online</span> (Proxy: /api/v1)
-          </span>
+          <span>PharmacyGuard · Pharmacy team workspace</span>
+          <span>For demonstration and training only</span>
         </div>
       </footer>
     </div>

@@ -15,7 +15,37 @@ class Settings(BaseSettings):
     
     # Environment ("development", "staging", "production")
     ENVIRONMENT: str = "development"
+    # Controlled demo seeding flag (never auto-seeds in production unless explicitly enabled)
+    ENABLE_DEMO_SEEDING: bool | None = None
     
+    # Number of trusted reverse proxies in front of the app (0 = ignore X-Forwarded-For).
+    TRUSTED_PROXY_COUNT: int = 0
+    # Comma-separated list of allowed CORS origins for a separately hosted frontend.
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
+    )
+
+    # Login throttling: failed attempts per username within the lockout window.
+    LOGIN_MAX_FAILED_ATTEMPTS: int = 5
+    LOGIN_LOCKOUT_MINUTES: int = 15
+
+    # Maximum accepted size of a base64-encoded prescription image (~10 MB of binary data).
+    MAX_PRESCRIPTION_IMAGE_BASE64_CHARS: int = 14_000_000
+
+    # Number of trusted reverse proxies in front of the app (0 = ignore X-Forwarded-For).
+    TRUSTED_PROXY_COUNT: int = 0
+    # Comma-separated list of allowed CORS origins for a separately hosted frontend.
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
+    )
+
+    # Login throttling: failed attempts per username within the lockout window.
+    LOGIN_MAX_FAILED_ATTEMPTS: int = 5
+    LOGIN_LOCKOUT_MINUTES: int = 15
+
+    # Maximum accepted size of a base64-encoded prescription image (~10 MB of binary data).
+    MAX_PRESCRIPTION_IMAGE_BASE64_CHARS: int = 14_000_000
+
     # SQLite Database URL
     DATABASE_URL: str = "sqlite:///./pharmacyguard.db"
     
@@ -54,6 +84,14 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
     def validate_production_security(self) -> None:
         """
         Validate production security invariants.
@@ -74,6 +112,21 @@ class Settings(BaseSettings):
                 "with an insecure or default SECRET_KEY. Set a cryptographically random SECRET_KEY "
                 "of at least 32 characters in your environment variables."
             )
+
+    def should_seed_demo_data(self) -> bool:
+        """
+        Determine whether demonstration records should be seeded.
+        Never seeds automatically in production/staging unless explicitly opted in.
+        """
+        is_production = (
+            self.ENVIRONMENT.lower() in ("production", "prod", "staging")
+            or bool(os.getenv("RENDER"))
+        )
+        if is_production:
+            return self.ENABLE_DEMO_SEEDING is True
+        if self.ENABLE_DEMO_SEEDING is not None:
+            return self.ENABLE_DEMO_SEEDING
+        return self.ENVIRONMENT.lower() in ("development", "dev", "local", "test")
 
 
 settings = Settings()

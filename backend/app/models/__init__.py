@@ -14,6 +14,21 @@ from app.models.review import PharmacistReview, ReviewFinding, EscalationResolut
 from app.models.audit import AuditEvent
 from app.models.education import EducationalCase, StudentSubmission
 from app.models.revoked_token import RevokedToken
+from app.models.pharmacy_profile import PharmacyProfile
+from app.models.patient_registry import Patient, PatientClinicalFact, PatientMedicationRecord
+from app.models.multi_batch_inventory import (
+    InventorySupplier,
+    InventoryMedicine,
+    InventoryBatch,
+    InventoryMovement,
+)
+from app.models.dispensing import (
+    DispensingTransaction,
+    DispensingItem,
+    DispensingReturn,
+    DispensingReturnItem,
+)
+from app.models.sequence import SequenceCounter
 from app.models.community import (
     CommunityConsultation,
     CommunityConsultationItem,
@@ -46,6 +61,19 @@ __all__ = [
     "EducationalCase",
     "StudentSubmission",
     "RevokedToken",
+    "PharmacyProfile",
+    "Patient",
+    "PatientClinicalFact",
+    "PatientMedicationRecord",
+    "InventorySupplier",
+    "InventoryMedicine",
+    "InventoryBatch",
+    "InventoryMovement",
+    "DispensingTransaction",
+    "DispensingItem",
+    "DispensingReturn",
+    "DispensingReturnItem",
+    "SequenceCounter",
     "CommunityConsultation",
     "CommunityConsultationItem",
     "CommunityFinding",

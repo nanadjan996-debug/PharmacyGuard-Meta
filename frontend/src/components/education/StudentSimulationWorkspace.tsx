@@ -156,7 +156,7 @@ export const StudentSimulationWorkspace: React.FC<StudentSimulationWorkspaceProp
             <Target className="w-4 h-4 shrink-0" />
             <span>Assessment Studio</span>
             {selectedCaseId && (
-              <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 ml-1">
+              <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-100 ml-1">
                 {selectedCaseId}
               </span>
             )}
@@ -171,7 +171,7 @@ export const StudentSimulationWorkspace: React.FC<StudentSimulationWorkspaceProp
                 ? 'bg-indigo-600 text-white shadow-xs'
                 : activeSubmission
                 ? 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
-                : 'text-slate-400 dark:text-slate-600 hover:text-slate-700 dark:hover:text-slate-400'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-300'
             }`}
             data-testid="student-tab-results"
           >

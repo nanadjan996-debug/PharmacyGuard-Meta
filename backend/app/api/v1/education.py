@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_current_user, require_pharmacy_student
+from app.core.http import get_client_ip
 from app.models.user import User
 from app.models.education import EducationalCase, StudentSubmission
 from app.models.audit import AuditEvent
@@ -25,16 +26,6 @@ from app.services.education_evaluator import (
 )
 
 router = APIRouter(prefix="/education", tags=["Educational Simulation & Student Cases"])
-
-
-def get_client_ip(request: Request) -> str | None:
-    """Safely extract client IP from forward headers or request client."""
-    forwarded = request.headers.get("X-Forwarded-For")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    if request.client:
-        return request.client.host
-    return None
 
 
 @router.get("/cases", response_model=list[EducationalCaseListItem])
@@ -327,6 +318,7 @@ def get_submission_detail(
         feedback_obj = DetailedFeedback(**feedback_dict)
     except Exception:
         # Fallback if feedback is plain text
+        logger.warning("Submission %s feedback is not structured JSON; using fallback", submission.id)
         feedback_obj = DetailedFeedback(
             determination_status="PREFERRED" if submission.is_correct else "UNSUPPORTED",
             preferred_determination=submission.case.predefined_answer,

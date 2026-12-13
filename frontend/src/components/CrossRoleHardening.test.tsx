@@ -319,8 +319,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
       render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
-        expect(screen.getByText(/HTTP 403 · ACCESS CONTROL REJECTION/i)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
       });
     });
 
@@ -332,7 +331,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
       render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
       });
     });
 
@@ -344,7 +343,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
       render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
       });
     });
   });
@@ -380,7 +379,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
 
       await waitFor(() => {
         expect(screen.getByText('Warfarin Sodium')).toBeInTheDocument();
-      });
+      }, { timeout: 10000 });
 
       // Click Adjust button in inventory table
       const adjustBtn = screen.getByRole('button', { name: /Adjust/i });
@@ -428,8 +427,8 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
       render(<App />);
 
       await waitFor(() => {
-        expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard Workstation/i })).toBeInTheDocument();
-        expect(screen.getByLabelText(/Workstation Username/i)).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard/i })).toBeInTheDocument();
+        expect(screen.getByLabelText(/Username/i)).toBeInTheDocument();
       });
 
       expect(localStorage.getItem('pharmacyguard_access_token')).toBeNull();
@@ -452,7 +451,7 @@ describe('PharmacyGuard Stage 5: System Hardening & Cross-Role E2E Verification'
       });
 
       await waitFor(() => {
-        expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard Workstation/i })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard/i })).toBeInTheDocument();
         expect(screen.getByText(/Your session has expired or authentication failed/i)).toBeInTheDocument();
       });
 

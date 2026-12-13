@@ -5,6 +5,7 @@ from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
 
 from app.core.database import Base, get_db
+from app.core.init_db import _ensure_ledger_immutability_triggers
 from app.core.seed_data import seed_database
 from app.main import app as fastapi_app
 from app import models as _models  # noqa: F401
@@ -40,6 +41,7 @@ def setup_test_db():
             pass
 
     Base.metadata.create_all(bind=test_engine)
+    _ensure_ledger_immutability_triggers(test_engine)
     with TestingSessionLocal() as session:
         seed_database(session)
 

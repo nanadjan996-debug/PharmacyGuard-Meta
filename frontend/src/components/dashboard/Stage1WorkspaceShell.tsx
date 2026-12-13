@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { UserRole } from '../../types/api';
+import { humanizeLabel } from '../../utils/display';
 import { StaffPrescriptionWorkspace } from '../prescriptions/StaffPrescriptionWorkspace';
 import { ChiefOversightWorkspace } from '../oversight/ChiefOversightWorkspace';
 import { StudentSimulationWorkspace } from '../education/StudentSimulationWorkspace';
@@ -72,31 +73,30 @@ export const Stage1WorkspaceShell: React.FC<Stage1WorkspaceShellProps> = ({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white capitalize">
-                {primaryRole.replace('_', ' ')} Workstation
+              <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {humanizeLabel(primaryRole)} workspace
               </h2>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide uppercase bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/80 shrink-0">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Station Online</span>
+                  <span>Ready</span>
                 </span>
               </div>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Clinician: <strong className="text-slate-700 dark:text-slate-200 font-medium">{user?.full_name}</strong> · Role: <span className="font-mono text-[11px] text-sky-700 dark:text-sky-400">{user?.roles?.join(', ')}</span>
+              Signed in as <strong className="text-slate-700 dark:text-slate-200 font-medium">{user?.full_name}</strong>
             </p>
           </div>
         </div>
 
-        {/* Clinical Engine & Model Status Badges */}
-        <div className="flex items-center space-x-2 self-start sm:self-auto text-xs">
+        <div className="flex items-center space-x-2 self-start text-xs sm:self-auto">
           <div className="hidden md:flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px]">
-            <span className="text-slate-600 dark:text-slate-300 font-semibold">Safety Engine:</span>
-            <span className="font-bold text-emerald-700 dark:text-emerald-400 font-mono">Deterministic Active</span>
+            <span className="text-slate-600 dark:text-slate-300 font-semibold">Safety checks</span>
+            <span className="font-bold text-emerald-700 dark:text-emerald-400">Active</span>
           </div>
           <div className="hidden md:flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-sky-50 dark:bg-sky-950/70 border border-sky-300 dark:border-sky-800 text-sky-900 dark:text-sky-200 text-[11px]">
-            <span className="text-sky-700 dark:text-sky-300 font-semibold">Bedrock AI:</span>
-            <span className="font-bold font-mono">Claude Sonnet 4.6</span>
+            <span className="text-sky-700 dark:text-sky-300 font-semibold">Clinical assistant</span>
+            <span className="font-bold">Available</span>
           </div>
         </div>
       </div>

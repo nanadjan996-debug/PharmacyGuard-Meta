@@ -15,6 +15,7 @@ import {
   Sparkles,
   X,
   ShieldCheck,
+  PackageCheck,
 } from 'lucide-react';
 import { api, ApiError } from '../../services/api';
 import {
@@ -31,6 +32,10 @@ import {
 } from '../../types/community';
 import { Button } from '../common/Button';
 import { SeverityBadge } from '../common/SeverityBadge';
+import { PatientRegistrySelector } from './PatientRegistrySelector';
+import { PatientDetail } from '../../types/patient';
+import { DispensingHandoverModal } from './DispensingHandoverModal';
+import { humanizeLabel } from '../../utils/display';
 
 const COMMON_SYMPTOMS = [
   { id: 'fever', label: 'Fever (Temp ≥ 38°C)', category: 'malaria' },
@@ -79,9 +84,73 @@ const COMMON_RAPID_TESTS = [
   { test_name: 'Typhoid IgM/IgG', result: 'Negative' },
 ];
 
+const toCanonicalEpistemicStatus = (status?: string | null): AllergyEpistemicState => {
+  switch (status) {
+    case 'CONFIRMED_OBJECTIVE':
+      return 'CONFIRMED_OBJECTIVE';
+    case 'PATIENT_UNKNOWN':
+      return 'PATIENT_UNKNOWN';
+    case 'NOT_COLLECTED':
+      return 'NOT_COLLECTED';
+    case 'CLINICALLY_IRRELEVANT':
+      return 'CLINICALLY_IRRELEVANT';
+    case 'REPORTED_UNVERIFIED':
+    case 'SUSPECTED_PATIENT_REPORTED':
+    case 'PRESUMED_CLINICAL_SIGN':
+    case 'HISTORICAL_UNVERIFIED':
+    default:
+      return 'REPORTED_UNVERIFIED';
+  }
+};
+
 export const CounterIntakeStudio: React.FC = () => {
   // Form State
+  const [selectedPatient, setSelectedPatient] = useState<PatientDetail | null>(null);
   const [patientId, setPatientId] = useState(`SYN-WI-${Math.floor(1000 + Math.random() * 9000)}`);
+
+  const handleSelectPatient = (patient: PatientDetail | null) => {
+    setSelectedPatient(patient);
+    if (patient) {
+      setPatientId(patient.patient_identifier);
+      setAgeYears(
+        patient.recorded_age_years !== null && patient.recorded_age_years !== undefined
+          ? patient.recorded_age_years
+          : ''
+      );
+      setAgeMonths(
+        patient.recorded_age_months !== null && patient.recorded_age_months !== undefined
+          ? patient.recorded_age_months
+          : ''
+      );
+      if (patient.gender === 'FEMALE' || patient.gender === 'MALE' || patient.gender === 'OTHER') {
+        setGender(patient.gender);
+      }
+
+      const activeAllergies = patient.clinical_facts
+        .filter((f) => f.is_active && f.category === 'ALLERGY')
+        .map((f) => ({
+          allergen: f.fact_display,
+          state: toCanonicalEpistemicStatus(f.epistemic_status),
+          reaction: f.reaction_details || undefined,
+        }));
+      setAllergies(activeAllergies);
+
+      const activeConditions = patient.clinical_facts
+        .filter((f) => f.is_active && f.category === 'COMORBIDITY')
+        .map((f) => f.fact_display);
+      setMedicalHistory(activeConditions);
+
+      const activeMeds = patient.medications
+        .filter((m) => m.is_active)
+        .map((m) => `${m.drug_name} ${m.strength || ''} ${m.frequency || ''}`.trim());
+      setCurrentMedications(activeMeds);
+    } else {
+      setPatientId(`SYN-WI-${Math.floor(1000 + Math.random() * 9000)}`);
+      setAllergies([]);
+      setMedicalHistory([]);
+      setCurrentMedications([]);
+    }
+  };
   const [ageYears, setAgeYears] = useState<number | ''>(28);
   const [ageMonths, setAgeMonths] = useState<number | ''>('');
   const [gender, setGender] = useState<'FEMALE' | 'MALE' | 'OTHER'>('FEMALE');
@@ -133,12 +202,10 @@ export const CounterIntakeStudio: React.FC = () => {
   const [customLegalCategory, setCustomLegalCategory] = useState<'OTC' | 'P' | 'POM'>('OTC');
   const [customInstructions, setCustomInstructions] = useState('');
 
-  // Allergies
-  const [allergies, setAllergies] = useState<AllergyEntry[]>([
-    { allergen: 'Penicillin', state: 'CONFIRMED_OBJECTIVE', reaction: 'Urticaria / Hives' },
-  ]);
+  // Allergies (never pre-populate a clinical allergy or infer NKDA when empty)
+  const [allergies, setAllergies] = useState<AllergyEntry[]>([]);
   const [newAllergen, setNewAllergen] = useState('');
-  const [newAllergyState, setNewAllergyState] = useState<AllergyEpistemicState>('CONFIRMED_OBJECTIVE');
+  const [newAllergyState, setNewAllergyState] = useState<AllergyEpistemicState>('REPORTED_UNVERIFIED');
 
   // Proposed Items
   const [items, setItems] = useState<ConsultationItem[]>([
@@ -166,6 +233,7 @@ export const CounterIntakeStudio: React.FC = () => {
   // Modals & Action Controls
   const [showReferralModal, setShowReferralModal] = useState(false);
   const [showOverrideModal, setShowOverrideModal] = useState(false);
+  const [showDispensingModal, setShowDispensingModal] = useState(false);
   const [overrideRationale, setOverrideRationale] = useState('');
   const [pharmacistNotes, setPharmacistNotes] = useState('');
 
@@ -282,6 +350,7 @@ export const CounterIntakeStudio: React.FC = () => {
   // Quick-Test Demo Scenarios (Enables 1-click evaluation without supervision across multiple specialties)
   const applyScenario = (type: 'routine' | 'emergency' | 'allergy' | 'hypertension') => {
     setActiveConsultation(null);
+    setSelectedPatient(null);
     setErrorMessage(null);
     setOtherDiagnostics([]);
     if (type === 'routine') {
@@ -427,6 +496,7 @@ export const CounterIntakeStudio: React.FC = () => {
 
   const resetForm = () => {
     setActiveConsultation(null);
+    setSelectedPatient(null);
     setPatientId(`SYN-WI-${Math.floor(1000 + Math.random() * 9000)}`);
     setAgeYears(28);
     setAgeMonths('');
@@ -447,7 +517,8 @@ export const CounterIntakeStudio: React.FC = () => {
     setMedicalHistory([]);
     setCurrentMedications([]);
     setOtherDiagnostics([]);
-    setAllergies([{ allergen: 'Penicillin', state: 'CONFIRMED_OBJECTIVE', reaction: 'Urticaria / Hives' }]);
+    setAllergies([]);
+    setNewAllergyState('REPORTED_UNVERIFIED');
     setItems([
       {
         drug_name: 'Artemether-Lumefantrine',
@@ -509,7 +580,9 @@ export const CounterIntakeStudio: React.FC = () => {
     setIsSubmitting(true);
 
     const payload: ConsultationCreatePayload = {
-      patient_identifier: patientId,
+      patient_id: selectedPatient?.id || null,
+      patient_name: selectedPatient ? selectedPatient.full_name : null,
+      patient_identifier: selectedPatient ? selectedPatient.patient_identifier : patientId,
       age_years: ageYears === '' ? null : Number(ageYears),
       age_months: ageMonths === '' ? null : Number(ageMonths),
       gender,
@@ -697,6 +770,15 @@ export const CounterIntakeStudio: React.FC = () => {
                 <span className="text-xs text-slate-700 dark:text-slate-300 font-mono font-semibold">{patientId}</span>
               </div>
 
+              {/* Persistent Patient Registry Selector */}
+              <div className="pb-1">
+                <PatientRegistrySelector
+                  selectedPatient={selectedPatient}
+                  onSelectPatient={handleSelectPatient}
+                  disabled={isSubmitting}
+                />
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-1">Age (Years)</label>
@@ -845,7 +927,7 @@ export const CounterIntakeStudio: React.FC = () => {
                   <div className="flex flex-wrap gap-1.5 p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700">
                     {selectedSymptoms.map((sym) => {
                       const match = COMMON_SYMPTOMS.find((s) => s.id === sym);
-                      const label = match ? match.label : sym.replace(/_/g, ' ');
+                      const label = match ? match.label : humanizeLabel(sym);
                       return (
                         <span
                           key={sym}
@@ -902,7 +984,7 @@ export const CounterIntakeStudio: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                    Clinical Warning Signs & System Review (Checklist):
+                    Warning signs and health checks:
                   </label>
                   <span className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold">
                     {selectedSymptoms.length} selected
@@ -922,7 +1004,7 @@ export const CounterIntakeStudio: React.FC = () => {
                           isSelected
                             ? isSevere
                               ? 'bg-rose-950 text-white border-rose-600 ring-2 ring-rose-400 shadow-xs'
-                              : 'bg-emerald-600 text-white border-emerald-700 ring-2 ring-emerald-400 shadow-xs'
+                              : 'bg-emerald-800 text-white border-emerald-900 ring-2 ring-emerald-500 shadow-xs'
                             : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700'
                         }`}
                       >
@@ -1172,7 +1254,7 @@ export const CounterIntakeStudio: React.FC = () => {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-900 dark:text-slate-100 mb-1.5 flex items-center gap-1.5">
-                        G6PD Deficiency Status (Clinical Screening)
+                        G6PD status
                         <Info className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
                       </label>
                       <select
@@ -1180,17 +1262,17 @@ export const CounterIntakeStudio: React.FC = () => {
                         onChange={(e) => setG6pdStatus(e.target.value as G6PDEpistemicStatus)}
                         className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold"
                       >
-                        <option value="REPORTED_UNKNOWN">REPORTED_UNKNOWN (Patient Unaware)</option>
-                        <option value="NOT_COLLECTED">NOT_COLLECTED (Not Inquired)</option>
-                        <option value="CONFIRMED_NORMAL">CONFIRMED_NORMAL (Official Lab Record)</option>
-                        <option value="CONFIRMED_DEFICIENT">CONFIRMED_DEFICIENT (High Hemolysis Risk)</option>
-                        <option value="NOT_TESTED">NOT_TESTED (Never Tested)</option>
+                        <option value="REPORTED_UNKNOWN">Patient unsure</option>
+                        <option value="NOT_COLLECTED">Not provided</option>
+                        <option value="CONFIRMED_NORMAL">Confirmed normal</option>
+                        <option value="CONFIRMED_DEFICIENT">Confirmed deficiency</option>
+                        <option value="NOT_TESTED">Not tested</option>
                       </select>
                     </div>
 
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-slate-900 dark:text-slate-100 mb-1.5 flex items-center gap-1.5">
-                        Rapid Blood Glucose (POC RBS / Glycemia)
+                        Blood glucose
                         <span className="text-[10px] text-slate-600 dark:text-slate-400 font-semibold">(Optional Screening)</span>
                       </label>
                       <select
@@ -1228,7 +1310,7 @@ export const CounterIntakeStudio: React.FC = () => {
                                 <span className="font-bold text-slate-950 dark:text-white">{t.test_name}:</span>
                                 <span className="text-slate-800 dark:text-slate-200 font-medium">{t.result}</span>
                                 <span className="text-[10px] px-2 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-300 dark:bg-sky-950 dark:text-sky-200 dark:border-sky-700 font-mono font-bold">
-                                  {t.epistemic_status}
+                                  {humanizeLabel(t.epistemic_status)}
                                 </span>
                               </div>
                               <button
@@ -1288,10 +1370,10 @@ export const CounterIntakeStudio: React.FC = () => {
                               onChange={(e) => setCustomTestEpistemic(e.target.value as EpistemicStatus)}
                               className="flex-1 px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold"
                             >
-                              <option value="CONFIRMED_OBJECTIVE">CONFIRMED_OBJECTIVE</option>
-                              <option value="REPORTED_UNVERIFIED">REPORTED_UNVERIFIED</option>
-                              <option value="PATIENT_UNKNOWN">PATIENT_UNKNOWN</option>
-                              <option value="NOT_COLLECTED">NOT_COLLECTED</option>
+                              <option value="CONFIRMED_OBJECTIVE">Confirmed</option>
+                              <option value="REPORTED_UNVERIFIED">Reported, not confirmed</option>
+                              <option value="PATIENT_UNKNOWN">Patient unsure</option>
+                              <option value="NOT_COLLECTED">Not provided</option>
                             </select>
                             <Button
                               type="button"
@@ -1319,37 +1401,42 @@ export const CounterIntakeStudio: React.FC = () => {
                   <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
                   4. Patient Allergies & Adverse Drug History
                 </h2>
-                <span className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Evidence Certainty</span>
+                <span className="text-xs text-slate-700 dark:text-slate-300 font-semibold">Information source</span>
               </div>
 
               <div className="space-y-2">
+                {allergies.length === 0 && (
+                  <div className="p-2.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 font-medium">
+                    No allergies have been entered. This does not confirm that the patient has no allergies.
+                  </div>
+                )}
                 {allergies.map((all, idx) => (
                   <div key={idx} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-bold text-slate-950 dark:text-white">{all.allergen}</span>
                       {all.state === 'CONFIRMED_OBJECTIVE' && (
                         <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-200 dark:border-emerald-700 font-mono font-bold">
-                          CONFIRMED_OBJECTIVE
+                          Confirmed
                         </span>
                       )}
                       {all.state === 'REPORTED_UNVERIFIED' && (
                         <span className="text-[11px] px-2 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-300 dark:bg-sky-950 dark:text-sky-200 dark:border-sky-700 font-mono font-bold">
-                          REPORTED_UNVERIFIED
+                          Reported, not confirmed
                         </span>
                       )}
                       {all.state === 'PATIENT_UNKNOWN' && (
                         <span className="text-[11px] px-2 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300 dark:bg-purple-950 dark:text-purple-200 dark:border-purple-700 font-mono font-bold">
-                          PATIENT_UNKNOWN
+                          Patient unsure
                         </span>
                       )}
                       {all.state === 'NOT_COLLECTED' && (
                         <span className="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-700 font-mono font-bold">
-                          NOT_COLLECTED
+                          Not provided
                         </span>
                       )}
                       {all.state === 'CLINICALLY_IRRELEVANT' && (
                         <span className="text-[11px] px-2 py-0.5 rounded bg-slate-200 text-slate-900 border border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 font-mono font-bold">
-                          CLINICALLY_IRRELEVANT
+                          Not relevant
                         </span>
                       )}
                       {all.reaction && <span className="text-xs text-slate-700 dark:text-slate-300 italic font-medium">({all.reaction})</span>}
@@ -1377,11 +1464,11 @@ export const CounterIntakeStudio: React.FC = () => {
                     onChange={(e) => setNewAllergyState(e.target.value as AllergyEpistemicState)}
                     className="px-2 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-emerald-500 font-semibold"
                   >
-                    <option value="CONFIRMED_OBJECTIVE">CONFIRMED_OBJECTIVE</option>
-                    <option value="REPORTED_UNVERIFIED">REPORTED_UNVERIFIED</option>
-                    <option value="PATIENT_UNKNOWN">PATIENT_UNKNOWN</option>
-                    <option value="NOT_COLLECTED">NOT_COLLECTED</option>
-                    <option value="CLINICALLY_IRRELEVANT">CLINICALLY_IRRELEVANT</option>
+                    <option value="CONFIRMED_OBJECTIVE">Confirmed</option>
+                    <option value="REPORTED_UNVERIFIED">Reported, not confirmed</option>
+                    <option value="PATIENT_UNKNOWN">Patient unsure</option>
+                    <option value="NOT_COLLECTED">Not provided</option>
+                    <option value="CLINICALLY_IRRELEVANT">Not relevant</option>
                   </select>
                   <Button type="button" size="sm" variant="secondary" onClick={addAllergy} className="font-bold border border-slate-300 dark:border-slate-600">
                     Add
@@ -1680,7 +1767,7 @@ export const CounterIntakeStudio: React.FC = () => {
                     <div className="font-semibold text-rose-700 dark:text-rose-400">Mandated Action:</div>
                     <div>• Withhold routine oral counter antimalarial or antimicrobial treatment.</div>
                     <div>• Issue immediate hospital emergency referral note.</div>
-                    <div>• Pre-referral rectal artesunate administration: BLOCKED_PENDING_CLINICAL_APPROVAL.</div>
+                    <div>• Do not give pre-referral artesunate unless a qualified clinician has approved it.</div>
                   </div>
 
                   <Button
@@ -1711,19 +1798,19 @@ export const CounterIntakeStudio: React.FC = () => {
                   <div className="p-3 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs space-y-2">
                     <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200">
                       <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span>Clinical Scope & Practice Boundary Notice</span>
+                      <span>About these safety checks</span>
                     </div>
                     <p className="text-[11px] text-amber-900/90 dark:text-amber-200/90 leading-relaxed">
-                      <strong>Evaluated Protocols ({activeConsultation.evaluated_rules_count ?? 5}):</strong> Severe Malaria Danger Signs, Hypertensive Urgency / Red Flags, Pediatric Respiratory Distress, Acute Abdomen / Peritoneal Signs, Acute Meningitis.
+                      <strong>Checks completed ({activeConsultation.evaluated_rules_count ?? 5}):</strong> severe malaria signs, high blood pressure warning signs, breathing difficulty in children, severe abdominal pain, and meningitis.
                     </p>
                     {activeConsultation.uncovered_clinical_areas && activeConsultation.uncovered_clinical_areas.length > 0 && (
                       <div className="text-[11px] text-amber-900/90 dark:text-amber-200/90">
-                        <span className="font-bold">Recorded Elements Outside Triage Rule Set:</span>{' '}
+                        <span className="font-bold">Other details recorded:</span>{' '}
                         {activeConsultation.uncovered_clinical_areas.join(', ')}
                       </div>
                     )}
                     <p className="text-[11px] text-amber-950 dark:text-amber-300 font-bold border-t border-amber-200/70 dark:border-amber-800/70 pt-1.5 leading-snug">
-                      ⚠️ ABSENCE OF AN AUTOMATED ALERT DOES NOT CONSTITUTE A FINDING OF CLINICAL SAFETY. Independent pharmacist clinical evaluation, drug interaction check, and patient counseling are mandatory for every dispensing decision.
+                      A lack of alerts does not guarantee that treatment is safe. A pharmacist must review each case, check for medicine interactions, and counsel the patient.
                     </p>
                   </div>
                 </div>
@@ -1732,7 +1819,7 @@ export const CounterIntakeStudio: React.FC = () => {
               {/* Findings List */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100 border-b border-slate-100 dark:border-slate-800 pb-2">
-                  Deterministic Verification Findings ({activeConsultation.findings.length})
+                  Safety check results ({activeConsultation.findings.length})
                 </h3>
 
                 {activeConsultation.findings.length === 0 ? (
@@ -1851,11 +1938,11 @@ export const CounterIntakeStudio: React.FC = () => {
                   {activeConsultation.status === 'APPROVED_FOR_DISPENSING' && (
                     <Button
                       variant="primary"
-                      onClick={() => handleTransition('COMPLETED')}
-                      className="w-full justify-center"
-                      icon={<CheckCircle2 className="w-4 h-4" />}
+                      onClick={() => setShowDispensingModal(true)}
+                      className="w-full justify-center font-bold shadow-xs text-xs"
+                      icon={<PackageCheck className="w-4 h-4" />}
                     >
-                      Record Dispensing & Complete Encounter
+                      Record dispensing
                     </Button>
                   )}
 
@@ -1996,19 +2083,19 @@ export const CounterIntakeStudio: React.FC = () => {
                 <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
                   <div className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1.5 shrink-0"></span>
-                    <span><strong>1. Demographic & Vitals Check:</strong> Age &lt;5y pediatric dosing rules and adult hypertension screening active.</span>
+                    <span><strong>1. Age and vital signs:</strong> Child dosing and adult blood pressure checks are included.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
-                    <span><strong>2. Red-Flag Safeguard:</strong> Unresponsive, convulsions, stridor, or severe dyspnea trigger immediate Hospital Referral.</span>
+                    <span><strong>2. Emergency warning signs:</strong> Severe symptoms may require immediate hospital care.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500 mt-1.5 shrink-0"></span>
-                    <span><strong>3. Epistemic Verification:</strong> Medications unlisted in the catalogue produce explicit coverage warnings for pharmacist assessment.</span>
+                    <span><strong>3. Medicine review:</strong> A pharmacist should review medicines not listed in the catalogue.</span>
                   </div>
                   <div className="flex items-start gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 mt-1.5 shrink-0"></span>
-                    <span><strong>4. Statutory Oversight:</strong> Pharmacist retains final clinical discretion before any dispensing authorization.</span>
+                    <span><strong>4. Pharmacist review:</strong> A pharmacist makes the final decision before dispensing.</span>
                   </div>
                 </div>
               </div>
@@ -2174,7 +2261,7 @@ export const CounterIntakeStudio: React.FC = () => {
               <div className="border-t border-slate-300 dark:border-slate-700 pt-3 flex flex-wrap justify-between items-end gap-2 text-[11px] text-slate-700 dark:text-slate-300">
                 <div>
                   <div><strong className="text-slate-950 dark:text-white">Disposition:</strong> Immediate transfer to nearest emergency center.</div>
-                  <div className="text-slate-600 dark:text-slate-400 font-medium">PharmacyGuard Clinical Decision Support</div>
+                  <div className="text-slate-600 dark:text-slate-400 font-medium">PharmacyGuard care and safety guide</div>
                 </div>
                 <div className="text-right">
                   <div className="font-mono text-slate-900 dark:text-slate-100 font-bold">{new Date(activeConsultation.created_at).toUTCString()}</div>
@@ -2247,6 +2334,27 @@ export const CounterIntakeStudio: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL 4: Multi-Batch FEFO Dispensing Handover Modal */}
+      {showDispensingModal && activeConsultation && (
+        <DispensingHandoverModal
+          isOpen={showDispensingModal}
+          onClose={() => setShowDispensingModal(false)}
+          consultation={activeConsultation}
+          onDispensingCompleted={async () => {
+            setShowDispensingModal(false);
+            await loadConsultations();
+            if (activeConsultation?.id) {
+              try {
+                const refreshed = await api.community.getConsultation(activeConsultation.id);
+                setActiveConsultation(refreshed);
+              } catch {
+                setActiveConsultation((prev) => (prev ? { ...prev, status: 'COMPLETED' } : null));
+              }
+            }
+          }}
+        />
       )}
     </div>
   );

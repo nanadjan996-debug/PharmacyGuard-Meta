@@ -16,3 +16,4 @@ class RevokedToken(Base):
     __table_args__ = (
         Index("idx_revoked_tokens_expires", "expires_at"),
     )
+

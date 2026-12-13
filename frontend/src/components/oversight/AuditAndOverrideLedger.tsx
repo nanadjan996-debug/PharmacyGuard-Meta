@@ -136,11 +136,11 @@ export const AuditAndOverrideLedger: React.FC = () => {
   return (
     <div className="space-y-6" data-testid="audit-override-ledger-view">
       {/* View Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-purple-50/70 via-white to-indigo-50/40 dark:from-slate-850 dark:to-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-gradient-to-r from-purple-50/70 via-white to-indigo-50/40 dark:from-slate-800 dark:to-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs">
         <div>
           <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-            Compliance, Safety Overrides & System Audit Ledger
+            Safety decisions and activity
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-1">
             Immutable supervisory records of clinical safety overrides, justification rationales, and security events.
@@ -186,7 +186,7 @@ export const AuditAndOverrideLedger: React.FC = () => {
           }`}
         >
           <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-          System Audit Stream
+          Activity log
           <span className="text-xs bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full font-mono font-semibold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
             {auditEvents.length}
           </span>

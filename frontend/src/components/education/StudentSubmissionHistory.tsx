@@ -21,6 +21,7 @@ import { ClinicalReportModal } from './ClinicalReportModal';
 import { Modal } from '../common/Modal';
 import { SkeletonLoader } from '../common/SkeletonLoader';
 import { EmptyState } from '../common/EmptyState';
+import { humanizeLabel } from '../../utils/display';
 
 export interface StudentSubmissionHistoryProps {
   onSelectCase?: (caseId: string) => void;
@@ -159,11 +160,11 @@ export const StudentSubmissionHistory: React.FC<StudentSubmissionHistoryProps> =
         {/* Quick History Stats */}
         <div className="flex items-center gap-3">
           <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-lg text-center min-w-[70px]">
-            <div className="text-[10px] text-slate-400 uppercase font-semibold">Attempts</div>
+            <div className="text-[10px] text-slate-600 dark:text-slate-400 uppercase font-semibold">Attempts</div>
             <div className="text-sm font-bold text-slate-900 dark:text-white">{stats.total}</div>
           </div>
           <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-1.5 rounded-lg text-center min-w-[70px]">
-            <div className="text-[10px] text-slate-400 uppercase font-semibold">Mean Score</div>
+            <div className="text-[10px] text-slate-600 dark:text-slate-400 uppercase font-semibold">Mean Score</div>
             <div className="text-sm font-bold text-indigo-600 dark:text-indigo-400">{stats.avgScore}%</div>
           </div>
         </div>
@@ -245,7 +246,7 @@ export const StudentSubmissionHistory: React.FC<StudentSubmissionHistoryProps> =
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse" data-testid="submissions-table">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-[11px] font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                   <th className="py-3.5 px-4">Case Code & Title</th>
                   <th className="py-3.5 px-4 hidden sm:table-cell">Tier</th>
                   <th className="py-3.5 px-4">Submitted Determination</th>
@@ -283,8 +284,8 @@ export const StudentSubmissionHistory: React.FC<StudentSubmissionHistoryProps> =
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-400">
-                          {sub.category.replace(/_/g, ' ')}
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                          {humanizeLabel(sub.category)}
                         </div>
                       </div>
                     </td>
@@ -317,7 +318,7 @@ export const StudentSubmissionHistory: React.FC<StudentSubmissionHistoryProps> =
 
                     {/* Submitted At */}
                     <td className="py-3.5 px-4 hidden lg:table-cell">
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500">
+                      <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                         <Calendar className="w-3.5 h-3.5 text-slate-400" />
                         <span>{new Date(sub.submitted_at).toLocaleString()}</span>
                       </div>
@@ -390,31 +391,31 @@ export const StudentSubmissionHistory: React.FC<StudentSubmissionHistoryProps> =
             {/* Rubric Pillars */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700 text-center">
-                <div className="text-[10px] text-slate-500 uppercase font-semibold">Determination</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-300 uppercase font-semibold">Determination</div>
                 <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
                   {inspectionData.feedback.determination_score} / 50 pts
                 </div>
-                <div className="text-[11px] text-slate-500 font-mono mt-0.5">
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 font-mono mt-0.5">
                   {inspectionData.submitted_determination}
                 </div>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700 text-center">
-                <div className="text-[10px] text-slate-500 uppercase font-semibold">Issue Identification</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-300 uppercase font-semibold">Issue Identification</div>
                 <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
                   {inspectionData.feedback.issue_identification_score} / 30 pts
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
                   {inspectionData.feedback.correctly_identified_issues.length} matched
                 </div>
               </div>
 
               <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700 text-center">
-                <div className="text-[10px] text-slate-500 uppercase font-semibold">Reasoning Elements</div>
+                <div className="text-[10px] text-slate-600 dark:text-slate-300 uppercase font-semibold">Reasoning Elements</div>
                 <div className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
                   {inspectionData.feedback.reasoning_score} / 20 pts
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
                   {inspectionData.feedback.correctly_identified_reasoning_elements.length} matched
                 </div>
               </div>
@@ -460,7 +461,7 @@ export const StudentSubmissionHistory: React.FC<StudentSubmissionHistoryProps> =
 
             {/* Modal Footer Actions */}
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-slate-600 dark:text-slate-300 font-mono">
                 {inspectionData.case_code} • Attempt #{inspectionData.attempt_number}
               </span>
               <div className="flex items-center gap-2">

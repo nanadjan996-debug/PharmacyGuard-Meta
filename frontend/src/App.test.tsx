@@ -51,28 +51,33 @@ describe('PharmacyGuard Stage 1: Foundation & Authentication', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders application branding, advisory disclaimer, and login screen when unauthenticated', async () => {
+  it('renders the pharmacy sign-in form without demo accounts or technical copy', async () => {
+    vi.spyOn(api.pharmacy, 'getBranding').mockResolvedValueOnce({ name: 'Community Pharmacy' });
     render(<App />);
 
-    // Advisory Banner
-    expect(screen.getByText(/DEMONSTRATION PROTOTYPE ONLY:/i)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Advisory deterministic rule engine with synthetic clinical data/i)
-    ).toBeInTheDocument();
+    expect(screen.getByText(/DEMONSTRATION ONLY:/i)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: /Community Pharmacy/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Username/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sign in/i })).toBeDisabled();
+    expect(screen.queryByText(/demo account|demo profile|authenticate/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/deterministic|synthetic clinical data/i)).not.toBeInTheDocument();
+  });
 
-    // Login screen heading
-    expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard Workstation/i })).toBeInTheDocument();
+  it('lets the user show and hide the password', async () => {
+    vi.spyOn(api.pharmacy, 'getBranding').mockResolvedValueOnce({ name: 'Community Pharmacy' });
+    render(<App />);
 
-    // Input fields
-    expect(screen.getByLabelText(/Workstation Username/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Password/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sign In to Workstation/i })).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 2, name: /Community Pharmacy/i });
+    const passwordInput = screen.getByLabelText('Password');
+    expect(passwordInput).toHaveAttribute('type', 'password');
 
-    // Demo role fast-fill cards
-    expect(screen.getByText(/Live Demo Workstation Profiles/i)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: /Staff Pharmacist/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: /Chief Pharmacist/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: /Pharmacy Student/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
   });
 
   it('authenticates through the API client and renders the authenticated shell', async () => {
@@ -85,48 +90,18 @@ describe('PharmacyGuard Stage 1: Foundation & Authentication', () => {
 
     render(<App />);
 
-    const submitBtn = screen.getByRole('button', { name: /Sign In to Workstation/i });
+    fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'pharmacist_demo' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'valid-password' } });
+    const submitBtn = screen.getByRole('button', { name: /Sign in/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
       expect(screen.getAllByText(/Alex Mercer/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/@pharmacist_demo/i).length).toBeGreaterThan(0);
-      expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist Workstation/i })).toBeInTheDocument();
+      expect(screen.getAllByText(/Pharmacy team/i).length).toBeGreaterThan(0);
+      expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist workspace/i })).toBeInTheDocument();
     });
 
     expect(api.getToken()).toBe('fake_jwt_token_staff');
-  });
-
-  it('switches demo roles through real backend authentication', async () => {
-    localStorage.setItem('pharmacyguard_access_token', 'initial_token');
-    vi.spyOn(api.auth, 'me').mockResolvedValueOnce(mockStaffUser);
-
-    render(<App />);
-
-    await waitFor(() => {
-      expect(screen.getAllByText(/Alex Mercer/i).length).toBeGreaterThan(0);
-    });
-
-    vi.spyOn(api.auth, 'login').mockResolvedValueOnce({
-      access_token: 'fake_jwt_token_chief',
-      token_type: 'bearer',
-      expires_in_minutes: 60,
-      user: mockChiefUser,
-    });
-
-    const chiefSwitchBtn = screen.getByRole('button', { name: /Chief/i });
-    fireEvent.click(chiefSwitchBtn);
-
-    await waitFor(() => {
-      expect(screen.getAllByText(/Dr\. Sarah Lin/i).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(/@chief_demo/i).length).toBeGreaterThan(0);
-      expect(screen.getByRole('heading', { level: 2, name: /Chief Pharmacist Workstation/i })).toBeInTheDocument();
-    });
-
-    expect(api.auth.login).toHaveBeenCalledWith({
-      username: 'chief_demo',
-      password: 'ChiefDemoPassword2026!',
-    });
   });
 
   it('logs out and clears session state on logout button click', async () => {
@@ -143,11 +118,11 @@ describe('PharmacyGuard Stage 1: Foundation & Authentication', () => {
       expect(screen.getAllByText(/Alex Mercer/i).length).toBeGreaterThan(0);
     });
 
-    const logoutButtons = screen.getAllByRole('button', { name: /Log out/i });
+    const logoutButtons = screen.getAllByRole('button', { name: /Sign out/i });
     fireEvent.click(logoutButtons[0]);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard Workstation/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard/i })).toBeInTheDocument();
     });
 
     expect(api.getToken()).toBeNull();
@@ -160,7 +135,9 @@ describe('PharmacyGuard Stage 1: Foundation & Authentication', () => {
 
     render(<App />);
 
-    const submitBtn = screen.getByRole('button', { name: /Sign In to Workstation/i });
+    fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'unknown' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'bad-password' } });
+    const submitBtn = screen.getByRole('button', { name: /Sign in/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -169,29 +146,6 @@ describe('PharmacyGuard Stage 1: Foundation & Authentication', () => {
     });
   });
 
-  it('authenticates directly when clicking a demo role profile card', async () => {
-    vi.spyOn(api.auth, 'login').mockResolvedValueOnce({
-      access_token: 'fake_jwt_token_student',
-      token_type: 'bearer',
-      expires_in_minutes: 60,
-      user: mockStudentUser,
-    });
-
-    render(<App />);
-
-    const studentAuthButtons = screen.getAllByRole('button', { name: /Authenticate/i });
-    fireEvent.click(studentAuthButtons[2]);
-
-    await waitFor(() => {
-      expect(screen.getAllByText(/Jordan Taylor/i).length).toBeGreaterThan(0);
-      expect(screen.getByRole('heading', { level: 2, name: /Pharmacy Student Workstation/i })).toBeInTheDocument();
-    });
-
-    expect(api.auth.login).toHaveBeenCalledWith({
-      username: 'student_demo',
-      password: 'StudentDemoPassword2026!',
-    });
-  });
 });
 
 describe('PharmacyGuard Stage 1: Session Restoration & Token Expiration', () => {
@@ -218,7 +172,7 @@ describe('PharmacyGuard Stage 1: Session Restoration & Token Expiration', () => 
     await waitFor(() => {
       expect(meSpy).toHaveBeenCalledTimes(1);
       expect(screen.getAllByText(/Alex Mercer/i).length).toBeGreaterThan(0);
-      expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist Workstation/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist workspace/i })).toBeInTheDocument();
     });
 
     expect(api.getToken()).toBe('valid_stored_token');
@@ -232,7 +186,7 @@ describe('PharmacyGuard Stage 1: Session Restoration & Token Expiration', () => 
 
     await waitFor(() => {
       expect(screen.getAllByText(/Dr\. Sarah Lin/i).length).toBeGreaterThan(0);
-      expect(screen.getByRole('heading', { level: 2, name: /Chief Pharmacist Workstation/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /Chief Pharmacist workspace/i })).toBeInTheDocument();
     });
   });
 
@@ -245,8 +199,8 @@ describe('PharmacyGuard Stage 1: Session Restoration & Token Expiration', () => 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard Workstation/i })).toBeInTheDocument();
-      expect(screen.getByLabelText(/Workstation Username/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard/i })).toBeInTheDocument();
+      expect(screen.getByLabelText(/Username/i)).toBeInTheDocument();
     });
 
     expect(api.getToken()).toBeNull();
@@ -287,7 +241,7 @@ describe('PharmacyGuard Stage 1: HTTP 401 Handling & Simultaneous Eviction', () 
 
     await waitFor(() => {
       expect(api.getToken()).toBeNull();
-      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard Workstation/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard/i })).toBeInTheDocument();
       expect(screen.getByRole('alert')).toBeInTheDocument();
       expect(screen.getByText(/Your session has expired or authentication failed/i)).toBeInTheDocument();
     });
@@ -331,7 +285,7 @@ describe('PharmacyGuard Stage 1: HTTP 401 Handling & Simultaneous Eviction', () 
 
     await waitFor(() => {
       expect(api.getToken()).toBeNull();
-      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard Workstation/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /PharmacyGuard/i })).toBeInTheDocument();
       expect(screen.getByText(/Your session has expired or authentication failed/i)).toBeInTheDocument();
     });
   });
@@ -360,44 +314,32 @@ describe('PharmacyGuard Stage 1: Role-Based Route Protection & Dual Safety Bound
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
-      expect(screen.getByText(/HTTP 403 · ACCESS CONTROL REJECTION/i)).toBeInTheDocument();
-      expect(screen.getByText(/Dual Safety Boundary Active/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
+      expect(screen.getByText(/Chief Pharmacist is available to the Chief Pharmacist/i)).toBeInTheDocument();
     });
 
     // Return to authorized workspace
-    const returnBtn = screen.getByRole('button', { name: /Return to Authorized Workspace/i });
+    const returnBtn = screen.getByRole('button', { name: /Return to my workspace/i });
     fireEvent.click(returnBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist Workstation/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /Staff Pharmacist workspace/i })).toBeInTheDocument();
     });
   });
 
-  it('allows switching directly to the required demo role from AccessDeniedView', async () => {
+  it('does not offer account switching from a restricted workspace', async () => {
     localStorage.setItem('pharmacyguard_access_token', 'staff_token');
     window.history.pushState({}, '', '/?workspace=chief');
     vi.spyOn(api.auth, 'me').mockResolvedValueOnce(mockStaffUser);
+    const loginSpy = vi.spyOn(api.auth, 'login');
 
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
     });
-
-    vi.spyOn(api.auth, 'login').mockResolvedValueOnce({
-      access_token: 'fake_jwt_token_chief',
-      token_type: 'bearer',
-      expires_in_minutes: 60,
-      user: mockChiefUser,
-    });
-
-    const switchBtn = screen.getByRole('button', { name: /Switch to Chief Pharmacist Account/i });
-    fireEvent.click(switchBtn);
-
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Chief Pharmacist Workstation/i })).toBeInTheDocument();
-    });
+    expect(screen.queryByRole('button', { name: /Switch account/i })).not.toBeInTheDocument();
+    expect(loginSpy).not.toHaveBeenCalled();
   });
 
   it('displays AccessDeniedView when Pharmacy Student navigates to staff workspace (?workspace=staff)', async () => {
@@ -408,8 +350,7 @@ describe('PharmacyGuard Stage 1: Role-Based Route Protection & Dual Safety Bound
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
-      expect(screen.getByText(/HTTP 403 · ACCESS CONTROL REJECTION/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
     });
   });
 
@@ -421,9 +362,42 @@ describe('PharmacyGuard Stage 1: Role-Based Route Protection & Dual Safety Bound
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
-      expect(screen.getByText(/HTTP 403 · ACCESS CONTROL REJECTION/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
     });
+
+  });
+
+  it('opens the pharmacy administration workspace for an administrator-only account', async () => {
+    localStorage.setItem('pharmacyguard_access_token', 'admin_token');
+    window.history.pushState({}, '', '/');
+    vi.spyOn(api.auth, 'me').mockResolvedValueOnce({
+      id: 'usr-admin-001',
+      username: 'admin_demo',
+      email: 'admin@example.test',
+      full_name: 'Pharmacy Administrator',
+      roles: ['pharmacy_admin'],
+      is_active: true,
+    });
+    vi.spyOn(api.pharmacy, 'getProfile').mockResolvedValue({
+      id: 'profile-001',
+      name: 'Community Pharmacy',
+      license_number: 'PC-GH-001',
+      superintendent_pharmacist_name: 'Chief Pharmacist',
+      superintendent_pharmacist_pin: 'PHARM-001',
+      phone: '+233240000001',
+      email: 'pharmacy@example.test',
+      address: '1 Main Street',
+      locality: 'Accra',
+      is_active: true,
+      customer_return_policy: 'QUARANTINE',
+    });
+    vi.spyOn(api.staff, 'list').mockResolvedValue([]);
+
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Pharmacy Administration' })).toBeInTheDocument();
+    expect(screen.queryByText('Demo Role:')).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('Pharmacy name')).toHaveValue('Community Pharmacy');
   });
 
   it('displays AccessDeniedView when Chief Pharmacist navigates to student simulation (?workspace=student)', async () => {
@@ -434,8 +408,7 @@ describe('PharmacyGuard Stage 1: Role-Based Route Protection & Dual Safety Bound
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 2, name: /Access Denied: Restricted Workspace/i })).toBeInTheDocument();
-      expect(screen.getByText(/HTTP 403 · ACCESS CONTROL REJECTION/i)).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: /This area is not available for your sign-in/i })).toBeInTheDocument();
     });
   });
 

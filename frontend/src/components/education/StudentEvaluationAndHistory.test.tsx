@@ -147,11 +147,11 @@ describe('PharmacyGuard Stage 4: Evaluation Results and Student Submission Histo
 
       // Correctly identified
       const correctSection = screen.getByTestId('correctly-identified-issues');
-      expect(correctSection).toHaveTextContent('ALLERGY CROSS REACTIVITY');
+      expect(correctSection).toHaveTextContent('Allergy Cross Reactivity');
 
       // Unconfirmed / false-positive selections
       const unconfirmedSection = screen.getByTestId('unconfirmed-issues');
-      expect(unconfirmedSection).toHaveTextContent('DUPLICATE THERAPY');
+      expect(unconfirmedSection).toHaveTextContent('Duplicate Therapy');
     });
 
     it('renders missed clinical issues when returned in feedback', () => {
@@ -172,7 +172,7 @@ describe('PharmacyGuard Stage 4: Evaluation Results and Student Submission Histo
       );
 
       const missedSection = screen.getByTestId('missed-issues');
-      expect(missedSection).toHaveTextContent('DOSAGE ADJUSTMENT');
+      expect(missedSection).toHaveTextContent('Dosage Adjustment');
     });
 
     it('renders expert clinical rationale and key learning points', () => {

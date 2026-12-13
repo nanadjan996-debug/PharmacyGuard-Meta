@@ -36,6 +36,7 @@ import {
   AIExplanationResponse,
   PharmacistReviewDetail,
 } from '../types/api';
+import { OperationsReport } from '../types/reports';
 
 const TOKEN_STORAGE_KEY = 'pharmacyguard_access_token';
 
@@ -405,6 +406,13 @@ class ApiClient {
     },
   };
 
+  public reports = {
+    getOperationsReport: async (startDate: string, endDate: string): Promise<OperationsReport> => {
+      const query = new URLSearchParams({ start_date: startDate, end_date: endDate });
+      return this.request<OperationsReport>(`/reports/operations?${query.toString()}`);
+    },
+  };
+
   // -------------------------------------------------------------------------
   // Educational Simulation Endpoints (Stage 4)
   // -------------------------------------------------------------------------
@@ -511,13 +519,261 @@ class ApiClient {
       );
     },
 
-    dispensePrescription: async (id: string): Promise<import('../types/community').CommunityPrescriptionScan> => {
-      return this.request<import('../types/community').CommunityPrescriptionScan>(
-        `/community/prescriptions/${id}/dispense`,
+  };
+
+  public patients = {
+    list: async (search?: string, limit: number = 50): Promise<import('../types/patient').PatientListItem[]> => {
+      const q = search ? `?search=${encodeURIComponent(search)}&limit=${limit}` : `?limit=${limit}`;
+      return this.request<import('../types/patient').PatientListItem[]>(`/patients${q}`);
+    },
+
+    get: async (id: string): Promise<import('../types/patient').PatientDetail> => {
+      return this.request<import('../types/patient').PatientDetail>(`/patients/${id}`);
+    },
+
+    create: async (payload: import('../types/patient').PatientCreatePayload): Promise<import('../types/patient').PatientDetail> => {
+      return this.request<import('../types/patient').PatientDetail>('/patients', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+
+    update: async (id: string, payload: Partial<import('../types/patient').PatientCreatePayload>): Promise<import('../types/patient').PatientDetail> => {
+      return this.request<import('../types/patient').PatientDetail>(`/patients/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+    },
+
+    getTimeline: async (id: string): Promise<import('../types/patient').PatientTimelineItem[]> => {
+      return this.request<import('../types/patient').PatientTimelineItem[]>(`/patients/${id}/timeline`);
+    },
+
+    addClinicalFact: async (
+      patientId: string,
+      payload: {
+        category: 'ALLERGY' | 'COMORBIDITY' | 'DIAGNOSTIC' | 'WARNING';
+        fact_key: string;
+        fact_display: string;
+        epistemic_status: import('../types/patient').EpistemicFactStatus;
+        reaction_details?: string | null;
+      }
+    ): Promise<import('../types/patient').PatientClinicalFact> => {
+      return this.request<import('../types/patient').PatientClinicalFact>(`/patients/${patientId}/clinical-facts`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+
+    refuteClinicalFact: async (
+      patientId: string,
+      factId: string,
+      rationale: string
+    ): Promise<{ status: string; message: string }> => {
+      return this.request<{ status: string; message: string }>(
+        `/patients/${patientId}/clinical-facts/${factId}/refute?rationale=${encodeURIComponent(rationale)}`,
         {
-          method: 'POST',
+          method: 'PUT',
         }
       );
+    },
+
+    addMedication: async (
+      patientId: string,
+      payload: {
+        drug_name: string;
+        strength?: string | null;
+        dosage_form?: string | null;
+        frequency?: string | null;
+        indication?: string | null;
+        notes?: string | null;
+      }
+    ): Promise<import('../types/patient').PatientMedication> => {
+      return this.request<import('../types/patient').PatientMedication>(`/patients/${patientId}/medications`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+  };
+
+  public pharmacy = {
+    getBranding: async (): Promise<import('../types/patient').PharmacyBranding> => {
+      return this.request<import('../types/patient').PharmacyBranding>('/pharmacy/branding');
+    },
+
+    getProfile: async (): Promise<import('../types/patient').PharmacyProfile> => {
+      return this.request<import('../types/patient').PharmacyProfile>('/pharmacy/profile');
+    },
+    updateProfile: async (payload: Partial<import('../types/patient').PharmacyProfile>): Promise<import('../types/patient').PharmacyProfile> => {
+      return this.request<import('../types/patient').PharmacyProfile>('/pharmacy/profile', {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      });
+    },
+  };
+
+  public staff = {
+    list: async (): Promise<import('../types/staff').StaffMember[]> => {
+      return this.request<import('../types/staff').StaffMember[]>('/staff');
+    },
+    create: async (
+      payload: import('../types/staff').StaffCreatePayload
+    ): Promise<import('../types/staff').StaffMember> => {
+      return this.request<import('../types/staff').StaffMember>('/staff', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+    update: async (
+      userId: string,
+      payload: import('../types/staff').StaffUpdatePayload
+    ): Promise<import('../types/staff').StaffMember> => {
+      return this.request<import('../types/staff').StaffMember>(`/staff/${userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+    },
+  };
+
+  public inventoryV2 = {
+    listMedicines: async (search?: string, lowStockOnly?: boolean): Promise<import('../types/inventory_v2').InventoryMedicine[]> => {
+      const params = new URLSearchParams();
+      if (search) params.append('search', search);
+      if (lowStockOnly) params.append('low_stock_only', 'true');
+      const q = params.toString() ? `?${params.toString()}` : '';
+      return this.request<import('../types/inventory_v2').InventoryMedicine[]>(`/inventory-v2/medicines${q}`);
+    },
+
+    getMedicine: async (id: string): Promise<import('../types/inventory_v2').InventoryMedicine & { batches: import('../types/inventory_v2').InventoryBatch[] }> => {
+      return this.request<import('../types/inventory_v2').InventoryMedicine & { batches: import('../types/inventory_v2').InventoryBatch[] }>(`/inventory-v2/medicines/${id}`);
+    },
+
+    listBatches: async (medicineId?: string, statusFilter?: string): Promise<import('../types/inventory_v2').InventoryBatch[]> => {
+      const params = new URLSearchParams();
+      if (medicineId) params.append('medicine_id', medicineId);
+      if (statusFilter) params.append('status_filter', statusFilter);
+      const q = params.toString() ? `?${params.toString()}` : '';
+      return this.request<import('../types/inventory_v2').InventoryBatch[]>(`/inventory-v2/batches${q}`);
+    },
+
+    receiveStock: async (payload: {
+      medicine_id: string;
+      supplier_id?: string | null;
+      batch_number: string;
+      expiry_date: string;
+      quantity_received: number;
+      unit_cost_cents?: number;
+      unit_selling_price_cents?: number;
+      storage_location?: string;
+      notes?: string | null;
+    }): Promise<{ batch: import('../types/inventory_v2').InventoryBatch; movement_id: string; reconciled_total_stock: number }> => {
+      return this.request('/inventory-v2/receipts', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+
+    adjustStock: async (payload: {
+      batch_id: string;
+      adjustment_type: 'PHYSICAL_COUNT_ADJUSTMENT' | 'DAMAGED_EXPIRED' | 'CUSTOMER_RETURN' | 'SUPPLIER_RETURN';
+      quantity_delta: number;
+      reason: string;
+    }): Promise<{ batch_id: string; movement_id: string; quantity_delta: number; quantity_after: number }> => {
+      return this.request('/inventory-v2/adjustments', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+
+    listMovements: async (batchId?: string, limit: number = 50): Promise<import('../types/inventory_v2').InventoryMovement[]> => {
+      const q = batchId ? `?batch_id=${encodeURIComponent(batchId)}&limit=${limit}` : `?limit=${limit}`;
+      return this.request<import('../types/inventory_v2').InventoryMovement[]>(`/inventory-v2/movements${q}`);
+    },
+
+    getAlerts: async (): Promise<import('../types/inventory_v2').InventoryAlertsSummary> => {
+      return this.request<import('../types/inventory_v2').InventoryAlertsSummary>('/inventory-v2/alerts');
+    },
+
+    listSuppliers: async (): Promise<import('../types/inventory_v2').InventorySupplier[]> => {
+      return this.request<import('../types/inventory_v2').InventorySupplier[]>('/inventory-v2/suppliers');
+    },
+  };
+
+  public dispensing = {
+    getFefoAllocation: async (medicineName: string, quantity: number): Promise<import('../types/inventory_v2').FEFOAllocationResponse> => {
+      return this.request<import('../types/inventory_v2').FEFOAllocationResponse>(
+        `/dispensing/fefo-allocation?medicine_name=${encodeURIComponent(medicineName)}&quantity=${quantity}`
+      );
+    },
+
+    createFromConsultation: async (consultationId: string): Promise<import('../types/inventory_v2').DispensingTransaction> => {
+      return this.request<import('../types/inventory_v2').DispensingTransaction>(
+        `/dispensing/create-from-consultation/${consultationId}`,
+        { method: 'POST' }
+      );
+    },
+
+    createFromScan: async (scanId: string): Promise<import('../types/inventory_v2').DispensingTransaction> => {
+      return this.request<import('../types/inventory_v2').DispensingTransaction>(
+        `/dispensing/create-from-scan/${scanId}`,
+        { method: 'POST' }
+      );
+    },
+
+    complete: async (
+      transactionId: string,
+      payload: import('../types/inventory_v2').DispensingCompletionPayload
+    ): Promise<import('../types/inventory_v2').DispensingTransaction> => {
+      return this.request<import('../types/inventory_v2').DispensingTransaction>(
+        `/dispensing/${transactionId}/complete`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+    },
+
+    recordReturn: async (
+      transactionId: string,
+      payload: { idempotency_key: string; reason: string; items: { dispensing_item_id: string; quantity_returned: number }[] }
+    ): Promise<{
+      id: string;
+      transaction_id: string;
+      reason: string;
+      policy_at_return: 'QUARANTINE' | 'RESTOCK_IF_UNEXPIRED';
+      is_reversal: boolean;
+      items: { dispensing_item_id: string; quantity_returned: number; disposition: 'QUARANTINED' | 'RESTOCKED' }[];
+      created_at: string;
+    }> => {
+      return this.request(`/dispensing/${transactionId}/returns`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+
+    reverse: async (transactionId: string, reason: string, idempotencyKey: string): Promise<unknown> => {
+      return this.request(
+        `/dispensing/${transactionId}/reverse?reason=${encodeURIComponent(reason)}&idempotency_key=${encodeURIComponent(idempotencyKey)}`,
+        {
+        method: 'POST',
+        }
+      );
+    },
+
+    cancel: async (transactionId: string, reason?: string): Promise<import('../types/inventory_v2').DispensingTransaction> => {
+      const q = reason ? `?reason=${encodeURIComponent(reason)}` : '';
+      return this.request<import('../types/inventory_v2').DispensingTransaction>(
+        `/dispensing/${transactionId}/cancel${q}`,
+        { method: 'POST' }
+      );
+    },
+
+    get: async (transactionId: string): Promise<import('../types/inventory_v2').DispensingTransaction> => {
+      return this.request<import('../types/inventory_v2').DispensingTransaction>(`/dispensing/${transactionId}`);
+    },
+
+    list: async (limit: number = 50): Promise<import('../types/inventory_v2').DispensingTransaction[]> => {
+      return this.request<import('../types/inventory_v2').DispensingTransaction[]>(`/dispensing?limit=${limit}`);
     },
   };
 }

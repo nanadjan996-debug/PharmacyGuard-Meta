@@ -4,6 +4,8 @@ from enum import Enum
 from typing import Any
 from pydantic import BaseModel, Field
 
+from app.config import settings
+
 
 class EpistemicStatus(str, Enum):
     """5-State Clinical Epistemic Model (Specification v3.1.1-MASTER Deliverable 1).
@@ -250,8 +252,8 @@ class PrescriptionConfirmGateRequest(BaseModel):
 
 class PrescriptionUploadRequest(BaseModel):
     filename: str = "prescription_slip.jpg"
-    content_type: str = "image/jpeg"
-    image_base64: str
+    content_type: str = Field(default="image/jpeg", pattern=r"^image/(jpeg|png|webp)$")
+    image_base64: str = Field(max_length=settings.MAX_PRESCRIPTION_IMAGE_BASE64_CHARS)
     patient_identifier: str = "PT-COMM-RX"
     raw_text_override: str | None = None
 

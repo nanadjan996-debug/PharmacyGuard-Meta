@@ -1,4 +1,5 @@
 import React from 'react';
+import { humanizeLabel } from '../../utils/display';
 
 export type AnyStatus =
   | 'pending'
@@ -84,7 +85,7 @@ const statusConfigs: Record<string, StatusConfig> = {
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, size = 'md', className = '' }) => {
   const normalizedKey = status ? String(status).trim() : 'unknown';
   const config = statusConfigs[normalizedKey] || {
-    label: normalizedKey.replace(/_/g, ' '),
+    label: humanizeLabel(normalizedKey),
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
     dotClass: 'bg-slate-400',
   };

@@ -235,8 +235,8 @@ class TestCommunityPrescriptionScanAPI:
 
         # Attempt to dispense before human gate confirmation -> Must fail with 400
         dispense_resp = client.post(f"/api/v1/community/prescriptions/{scan_id}/dispense", headers=auth_headers)
-        assert dispense_resp.status_code == 400
-        assert "Dispensing Invariant Blocked" in dispense_resp.json()["detail"]
+        assert dispense_resp.status_code == 409
+        assert "connected FEFO inventory handover" in dispense_resp.json()["detail"]
 
     def test_confirm_human_gate_and_dispense_flow(self, client: TestClient, auth_headers: dict):
         """Pharmacist inspects image, confirms all 7 fields, locks human gate, and dispenses."""
@@ -299,10 +299,10 @@ class TestCommunityPrescriptionScanAPI:
         assert item_resp["confirmed_by"] == "pharmacist_demo"
         assert item_resp["confirmed_at"] is not None
 
-        # Now dispensing succeeds
+        # A status-only transition is blocked even after confirmation; connected FEFO handover is required.
         dispense_resp = client.post(f"/api/v1/community/prescriptions/{scan_id}/dispense", headers=auth_headers)
-        assert dispense_resp.status_code == 200
-        assert dispense_resp.json()["status"] == "DISPENSED"
+        assert dispense_resp.status_code == 409
+        assert "connected FEFO" in dispense_resp.json()["detail"]
 
     def test_upload_with_missing_dose_requires_manual_pharmacist_entry(self, client: TestClient, auth_headers: dict):
         """OCR items with missing dose/duration start as None and require manual pharmacist supply."""

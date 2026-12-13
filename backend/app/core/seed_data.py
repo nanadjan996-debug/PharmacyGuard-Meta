@@ -20,6 +20,14 @@ from app.models.inventory import InventoryItem, InventoryTransaction
 from app.models.review import PharmacistReview, ReviewFinding
 from app.models.audit import AuditEvent
 from app.models.education import EducationalCase
+from app.models.pharmacy_profile import PharmacyProfile
+from app.models.patient_registry import Patient, PatientClinicalFact, PatientMedicationRecord
+from app.models.multi_batch_inventory import (
+    InventorySupplier,
+    InventoryMedicine,
+    InventoryBatch,
+    InventoryMovement,
+)
 from app.models.community import (
     ClinicalRuleMeta,
     CommunityConsultation,
@@ -28,10 +36,34 @@ from app.models.community import (
 )
 
 
+def seed_system_roles(db: Session) -> int:
+    """Seed canonical operational and simulation roles idempotently."""
+    roles_data = [
+        {"id": "pharmacy_admin", "name": "Pharmacy Administrator", "description": "Manage pharmacy settings, provision/deactivate staff, assign roles, manage inventory & suppliers, and view audit logs."},
+        {"id": "staff_pharmacist", "name": "Pharmacist", "description": "Access patient profiles, consultations, prescription verification, dispensing authorization & handover."},
+        {"id": "chief_pharmacist", "name": "Chief Pharmacist", "description": "Superintendent oversight, escalation resolution, override audit ledger, staff governance, and inventory control."},
+        {"id": "pharmacy_technician", "name": "Pharmacy Technician", "description": "Register stock receipts, audited stock adjustments, search patients, assist intake, and prepare dispensing."},
+        {"id": "cashier", "name": "Cashier", "description": "Access permitted point-of-sale payment summaries without access to clinical histories or clinical authorization."},
+        {"id": "pharmacy_student", "name": "Pharmacy Student", "description": "Educational simulation cases and determination scoring only. Blocked from real patient records and stock operations."},
+    ]
+    added = 0
+    for r in roles_data:
+        existing_role = db.query(Role).filter_by(id=r["id"]).first()
+        if not existing_role:
+            db.add(Role(**r))
+            added += 1
+        else:
+            existing_role.name = r["name"]
+            existing_role.description = r["description"]
+    db.commit()
+    return added
+
+
 def seed_database(db: Session) -> dict[str, int]:
     """
-    Idempotent database seeder.
+    Idempotent demonstration database seeder.
     Checks for the existence of records by unique identifiers and inserts only missing entities.
+    All demo users, patients, profile, suppliers, and stock are explicitly tagged is_demo=True.
     Returns counts of seeded entities.
     """
     stats = {
@@ -87,20 +119,10 @@ def seed_database(db: Session) -> dict[str, int]:
     # -------------------------------------------------------------
     # 1. ROLES
     # -------------------------------------------------------------
-    roles_data = [
-        {"id": "staff_pharmacist", "name": "Staff Pharmacist", "description": "Review queue, prescription verification, findings review, accept/override/escalate."},
-        {"id": "chief_pharmacist", "name": "Chief Pharmacist", "description": "Escalated case resolution, override audit ledger, simulated inventory control."},
-        {"id": "pharmacy_student", "name": "Pharmacy Student", "description": "Educational cases, determination practice, score tracking. Read-only clinical actions."},
-    ]
-    for r in roles_data:
-        existing_role = db.query(Role).filter_by(id=r["id"]).first()
-        if not existing_role:
-            db.add(Role(**r))
-            stats["roles"] += 1
-    db.commit()
+    stats["roles"] = seed_system_roles(db)
 
     # -------------------------------------------------------------
-    # 2. DEMO USERS (Hashed with bcrypt)
+    # 2. DEMO USERS (Hashed with bcrypt, tagged is_demo=True)
     # -------------------------------------------------------------
     demo_users = [
         {
@@ -110,6 +132,9 @@ def seed_database(db: Session) -> dict[str, int]:
             "full_name": "Sarah Lin, PharmD",
             "password": "StaffDemoPassword2026!",
             "role_id": "staff_pharmacist",
+            "professional_pin": "PC-GH-PHARM-4102",
+            "qualification": "PharmD",
+            "phone_number": "+233 24 000 1001",
         },
         {
             "id": "usr-chief-001",
@@ -118,6 +143,9 @@ def seed_database(db: Session) -> dict[str, int]:
             "full_name": "Marcus Vance, PharmD, BCPS",
             "password": "ChiefDemoPassword2026!",
             "role_id": "chief_pharmacist",
+            "professional_pin": "PC-GH-SUPT-8821",
+            "qualification": "PharmD, BCPS",
+            "phone_number": "+233 24 000 1002",
         },
         {
             "id": "usr-student-001",
@@ -126,6 +154,9 @@ def seed_database(db: Session) -> dict[str, int]:
             "full_name": "Alex Rivera, P3 Pharmacy Candidate",
             "password": "StudentDemoPassword2026!",
             "role_id": "pharmacy_student",
+            "professional_pin": None,
+            "qualification": "PharmD Candidate (Year 3)",
+            "phone_number": "+233 24 000 1003",
         },
     ]
 
@@ -138,13 +169,23 @@ def seed_database(db: Session) -> dict[str, int]:
                 email=u["email"],
                 full_name=u["full_name"],
                 hashed_password=hash_password(u["password"]),
+                phone_number=u.get("phone_number"),
+                professional_pin=u.get("professional_pin"),
+                qualification=u.get("qualification"),
                 is_active=True,
+                is_demo=True,
             )
             db.add(user)
             db.flush()
             user_role = UserRole(user_id=user.id, role_id=u["role_id"])
             db.add(user_role)
             stats["users"] += 1
+        else:
+            existing_user.is_demo = True
+            if not existing_user.professional_pin and u.get("professional_pin"):
+                existing_user.professional_pin = u["professional_pin"]
+            if not existing_user.qualification and u.get("qualification"):
+                existing_user.qualification = u["qualification"]
     db.commit()
 
     # -------------------------------------------------------------
@@ -917,6 +958,475 @@ def seed_database(db: Session) -> dict[str, int]:
             existing_rm.is_active = rm["is_active"]
             existing_rm.source_reference = rm["source_reference"]
             existing_rm.clinical_trigger = rm["clinical_trigger"]
+
+    # --- Seed Singleton Demo Pharmacy Profile ---
+    existing_pharm = db.query(PharmacyProfile).first()
+    if not existing_pharm:
+        db.add(
+            PharmacyProfile(
+                name="PharmacyGuard Community Health Pharmacy (Demo)",
+                license_number="PC-GH-2026-DEMO-0042",
+                superintendent_pharmacist_name="Dr. Sarah Lin, PharmD",
+                superintendent_pharmacist_pin="PHARM-PCGH-88219",
+                address="Plot 14, Independence Avenue, Osu, Accra, Ghana",
+                locality="Accra Metropolitan",
+                phone="+233 30 277 8899",
+                email="dispensary@pharmacyguard.demo",
+                is_active=True,
+                is_demo=True,
+            )
+        )
+
+    # --- Seed Initial Persistent Community Patients (is_demo=True) ---
+    community_patients_data = [
+        {
+            "id": "pat-comm-001",
+            "patient_identifier": "PT-2026-0001",
+            "first_name": "Kwame",
+            "last_name": "Mensah",
+            "recorded_age_years": 54,
+            "gender": "MALE",
+            "phone_number": "0244123456",
+            "address_locality": "Osu, Accra",
+            "emergency_contact_name": "Esi Mensah",
+            "emergency_contact_phone": "0244987654",
+            "emergency_contact_relationship": "Spouse",
+            "clinical_facts": [
+                {
+                    "category": "COMORBIDITY",
+                    "fact_key": "hypertension",
+                    "fact_display": "Essential Hypertension (Stage 2)",
+                    "epistemic_status": "CONFIRMED_OBJECTIVE",
+                },
+                {
+                    "category": "COMORBIDITY",
+                    "fact_key": "peptic_ulcer",
+                    "fact_display": "Peptic Ulcer Disease (PUD)",
+                    "epistemic_status": "REPORTED_UNVERIFIED",
+                },
+            ],
+            "medications": [
+                {
+                    "drug_name": "Amlodipine",
+                    "strength": "10mg",
+                    "dosage_form": "Tablet",
+                    "frequency": "OD",
+                    "indication": "Hypertension",
+                }
+            ],
+        },
+        {
+            "id": "pat-comm-002",
+            "patient_identifier": "PT-2026-0002",
+            "first_name": "Abena",
+            "last_name": "Osei",
+            "recorded_age_years": 28,
+            "gender": "FEMALE",
+            "phone_number": "0208765432",
+            "address_locality": "Airport Residential, Accra",
+            "emergency_contact_name": "Kojo Osei",
+            "emergency_contact_phone": "0201122334",
+            "emergency_contact_relationship": "Brother",
+            "clinical_facts": [
+                {
+                    "category": "ALLERGY",
+                    "fact_key": "penicillin",
+                    "fact_display": "Penicillin - Severe Anaphylaxis & Urticaria",
+                    "epistemic_status": "CONFIRMED_OBJECTIVE",
+                    "reaction_details": "Facial angioedema and bronchospasm upon amoxicillin exposure",
+                },
+                {
+                    "category": "DIAGNOSTIC",
+                    "fact_key": "g6pd_deficiency",
+                    "fact_display": "G6PD Deficiency (Class II Severe)",
+                    "epistemic_status": "CONFIRMED_OBJECTIVE",
+                },
+            ],
+            "medications": [],
+        },
+        {
+            "id": "pat-comm-003",
+            "patient_identifier": "PT-2026-0003",
+            "first_name": "Kofi",
+            "last_name": "Boateng",
+            "recorded_age_years": 4,
+            "recorded_age_months": 3,
+            "gender": "MALE",
+            "phone_number": "0551239876",
+            "address_locality": "East Legon, Accra",
+            "emergency_contact_name": "Ama Boateng",
+            "emergency_contact_phone": "0559988776",
+            "emergency_contact_relationship": "Mother",
+            "clinical_facts": [
+                {
+                    "category": "COMORBIDITY",
+                    "fact_key": "asthma",
+                    "fact_display": "Childhood Asthma / Reactive Airway Disease",
+                    "epistemic_status": "CONFIRMED_OBJECTIVE",
+                }
+            ],
+            "medications": [
+                {
+                    "drug_name": "Salbutamol Inhaler",
+                    "strength": "100mcg/puff",
+                    "dosage_form": "Inhaler",
+                    "frequency": "PRN",
+                    "indication": "Bronchospasm relief",
+                }
+            ],
+        },
+    ]
+
+    for pdata in community_patients_data:
+        existing_p = db.query(Patient).filter_by(id=pdata["id"]).first()
+        if not existing_p:
+            p = Patient(
+                id=pdata["id"],
+                patient_identifier=pdata["patient_identifier"],
+                first_name=pdata["first_name"],
+                last_name=pdata["last_name"],
+                recorded_age_years=pdata.get("recorded_age_years"),
+                recorded_age_months=pdata.get("recorded_age_months"),
+                gender=pdata["gender"],
+                phone_number=pdata.get("phone_number"),
+                address_locality=pdata.get("address_locality"),
+                emergency_contact_name=pdata.get("emergency_contact_name"),
+                emergency_contact_phone=pdata.get("emergency_contact_phone"),
+                emergency_contact_relationship=pdata.get("emergency_contact_relationship"),
+                is_active=True,
+                is_demo=True,
+            )
+            db.add(p)
+            db.flush()
+            stats["patients"] += 1
+
+            for cf in pdata["clinical_facts"]:
+                fact = PatientClinicalFact(
+                    patient_id=p.id,
+                    category=cf["category"],
+                    fact_key=cf["fact_key"],
+                    fact_display=cf["fact_display"],
+                    epistemic_status=cf.get("epistemic_status", "CONFIRMED_OBJECTIVE"),
+                    reaction_details=cf.get("reaction_details"),
+                    recorded_by_name="Supervising Pharmacist",
+                )
+                db.add(fact)
+
+            for med in pdata["medications"]:
+                m = PatientMedicationRecord(
+                    patient_id=p.id,
+                    drug_name=med["drug_name"],
+                    strength=med.get("strength"),
+                    dosage_form=med.get("dosage_form"),
+                    frequency=med.get("frequency"),
+                    indication=med.get("indication"),
+                    last_confirmed_at=datetime.now(timezone.utc),
+                    recorded_by_name="Supervising Pharmacist",
+                )
+                db.add(m)
+
+    # -------------------------------------------------------------
+    # 10. MULTI-BATCH COMMUNITY INVENTORY & SUPPLIERS
+    # -------------------------------------------------------------
+    suppliers_data = [
+        {
+            "id": "sup-ernest-01",
+            "name": "Ernest Chemists Wholesale Ltd",
+            "contact_person": "Kwabena Boateng",
+            "phone": "+233 30 222 1144",
+            "email": "orders@ernestchemists.com.gh",
+            "address": "Ring Road Central, Accra",
+            "payment_terms": "Net 30",
+        },
+        {
+            "id": "sup-tobinco-02",
+            "name": "Tobinco Pharmaceuticals Ltd",
+            "contact_person": "Grace Mensah",
+            "phone": "+233 30 281 3500",
+            "email": "distribution@tobinco.com.gh",
+            "address": "Kotobabi, Accra",
+            "payment_terms": "Net 45",
+        },
+        {
+            "id": "sup-kinapharma-03",
+            "name": "Kinapharma Wholesale Division",
+            "contact_person": "Kofi Asante",
+            "phone": "+233 30 222 8833",
+            "email": "supply@kinapharma.com",
+            "address": "Industrial Area, Accra",
+            "payment_terms": "Net 30",
+        },
+    ]
+
+    for s_info in suppliers_data:
+        if not db.query(InventorySupplier).filter_by(id=s_info["id"]).first():
+            db.add(InventorySupplier(**s_info, is_active=True, is_demo=True))
+
+    medicines_catalogue_data = [
+        {
+            "id": "med-c-001",
+            "generic_name": "Artemether-Lumefantrine",
+            "brand_name": "Coartem",
+            "drug_class": "Antimalarial (ACT)",
+            "strength": "20/120mg",
+            "dosage_form": "Tablet",
+            "route": "Oral",
+            "pack_size": 24,
+            "stock_unit": "pack",
+            "dispensing_unit": "tablet",
+            "reorder_threshold": 30,
+            "legal_category": "P",
+        },
+        {
+            "id": "med-c-002",
+            "generic_name": "Amoxicillin",
+            "brand_name": "Amoxil",
+            "drug_class": "Aminopenicillin Antibiotic",
+            "strength": "500mg",
+            "dosage_form": "Capsule",
+            "route": "Oral",
+            "pack_size": 20,
+            "stock_unit": "pack",
+            "dispensing_unit": "capsule",
+            "reorder_threshold": 40,
+            "legal_category": "POM",
+        },
+        {
+            "id": "med-c-003",
+            "generic_name": "Paracetamol",
+            "brand_name": "Panadol",
+            "drug_class": "Analgesic / Antipyretic",
+            "strength": "500mg",
+            "dosage_form": "Tablet",
+            "route": "Oral",
+            "pack_size": 100,
+            "stock_unit": "box",
+            "dispensing_unit": "tablet",
+            "reorder_threshold": 60,
+            "legal_category": "OTC",
+        },
+        {
+            "id": "med-c-004",
+            "generic_name": "Ibuprofen",
+            "brand_name": "Brufen",
+            "drug_class": "NSAID",
+            "strength": "400mg",
+            "dosage_form": "Tablet",
+            "route": "Oral",
+            "pack_size": 30,
+            "stock_unit": "box",
+            "dispensing_unit": "tablet",
+            "reorder_threshold": 30,
+            "legal_category": "OTC",
+        },
+        {
+            "id": "med-c-005",
+            "generic_name": "Oral Rehydration Salts (ORS)",
+            "brand_name": "Hydrite",
+            "drug_class": "Electrolyte Replacement",
+            "strength": "20.5g sachet",
+            "dosage_form": "Oral Powder",
+            "route": "Oral",
+            "pack_size": 10,
+            "stock_unit": "box",
+            "dispensing_unit": "sachet",
+            "reorder_threshold": 20,
+            "legal_category": "OTC",
+        },
+        {
+            "id": "med-c-006",
+            "generic_name": "Zinc Sulfate",
+            "brand_name": "Zincol",
+            "drug_class": "Trace Mineral",
+            "strength": "20mg",
+            "dosage_form": "Dispersible Tablet",
+            "route": "Oral",
+            "pack_size": 10,
+            "stock_unit": "strip",
+            "dispensing_unit": "tablet",
+            "reorder_threshold": 20,
+            "legal_category": "OTC",
+        },
+        {
+            "id": "med-c-007",
+            "generic_name": "Amlodipine",
+            "brand_name": "Norvasc",
+            "drug_class": "Calcium Channel Blocker",
+            "strength": "10mg",
+            "dosage_form": "Tablet",
+            "route": "Oral",
+            "pack_size": 30,
+            "stock_unit": "box",
+            "dispensing_unit": "tablet",
+            "reorder_threshold": 25,
+            "legal_category": "POM",
+        },
+    ]
+
+    for m_info in medicines_catalogue_data:
+        if not db.query(InventoryMedicine).filter_by(id=m_info["id"]).first():
+            db.add(InventoryMedicine(**m_info, is_active=True, is_demo=True))
+
+    db.flush()
+
+    batches_data = [
+        # Artemether-Lumefantrine: 2 Batches for FEFO demonstration
+        {
+            "id": "batch-al-01",
+            "medicine_id": "med-c-001",
+            "supplier_id": "sup-ernest-01",
+            "batch_number": "AL-2026-A1",
+            "expiry_date": date(2027, 3, 31),
+            "received_date": date(2026, 9, 1),
+            "quantity_received": 120,
+            "quantity_remaining": 80,
+            "unit_cost_cents": 150,
+            "unit_selling_price_cents": 250,
+            "storage_location": "Main Dispensary Shelf A1",
+            "batch_status": "ACTIVE",
+        },
+        {
+            "id": "batch-al-02",
+            "medicine_id": "med-c-001",
+            "supplier_id": "sup-ernest-01",
+            "batch_number": "AL-2026-B2",
+            "expiry_date": date(2028, 1, 31),
+            "received_date": date(2026, 11, 1),
+            "quantity_received": 240,
+            "quantity_remaining": 240,
+            "unit_cost_cents": 145,
+            "unit_selling_price_cents": 250,
+            "storage_location": "Main Dispensary Shelf A1",
+            "batch_status": "ACTIVE",
+        },
+        # Amoxicillin: Near-expiry batch & secondary batch
+        {
+            "id": "batch-amx-01",
+            "medicine_id": "med-c-002",
+            "supplier_id": "sup-tobinco-02",
+            "batch_number": "AMX-2026-01",
+            "expiry_date": date(2027, 1, 15),
+            "received_date": date(2026, 6, 10),
+            "quantity_received": 200,
+            "quantity_remaining": 40,
+            "unit_cost_cents": 80,
+            "unit_selling_price_cents": 150,
+            "storage_location": "Antibiotics Shelf B2",
+            "batch_status": "ACTIVE",
+        },
+        {
+            "id": "batch-amx-02",
+            "medicine_id": "med-c-002",
+            "supplier_id": "sup-tobinco-02",
+            "batch_number": "AMX-2026-02",
+            "expiry_date": date(2028, 5, 20),
+            "received_date": date(2026, 10, 5),
+            "quantity_received": 300,
+            "quantity_remaining": 300,
+            "unit_cost_cents": 75,
+            "unit_selling_price_cents": 150,
+            "storage_location": "Antibiotics Shelf B2",
+            "batch_status": "ACTIVE",
+        },
+        # Paracetamol
+        {
+            "id": "batch-pcm-01",
+            "medicine_id": "med-c-003",
+            "supplier_id": "sup-kinapharma-03",
+            "batch_number": "PCM-2026-88",
+            "expiry_date": date(2027, 11, 30),
+            "received_date": date(2026, 8, 15),
+            "quantity_received": 600,
+            "quantity_remaining": 500,
+            "unit_cost_cents": 20,
+            "unit_selling_price_cents": 50,
+            "storage_location": "Analgesics Shelf C1",
+            "batch_status": "ACTIVE",
+        },
+        # Ibuprofen
+        {
+            "id": "batch-ibu-01",
+            "medicine_id": "med-c-004",
+            "supplier_id": "sup-kinapharma-03",
+            "batch_number": "IBU-2026-11",
+            "expiry_date": date(2027, 8, 31),
+            "received_date": date(2026, 9, 20),
+            "quantity_received": 250,
+            "quantity_remaining": 200,
+            "unit_cost_cents": 40,
+            "unit_selling_price_cents": 80,
+            "storage_location": "Analgesics Shelf C2",
+            "batch_status": "ACTIVE",
+        },
+        # ORS
+        {
+            "id": "batch-ors-01",
+            "medicine_id": "med-c-005",
+            "supplier_id": "sup-ernest-01",
+            "batch_number": "ORS-2026-04",
+            "expiry_date": date(2028, 2, 28),
+            "received_date": date(2026, 10, 1),
+            "quantity_received": 150,
+            "quantity_remaining": 150,
+            "unit_cost_cents": 100,
+            "unit_selling_price_cents": 200,
+            "storage_location": "GI / Hydration Shelf D1",
+            "batch_status": "ACTIVE",
+        },
+        # Zinc Sulfate
+        {
+            "id": "batch-znc-01",
+            "medicine_id": "med-c-006",
+            "supplier_id": "sup-tobinco-02",
+            "batch_number": "ZNC-2026-12",
+            "expiry_date": date(2027, 9, 30),
+            "received_date": date(2026, 9, 15),
+            "quantity_received": 100,
+            "quantity_remaining": 100,
+            "unit_cost_cents": 50,
+            "unit_selling_price_cents": 100,
+            "storage_location": "GI / Hydration Shelf D2",
+            "batch_status": "ACTIVE",
+        },
+        # Amlodipine
+        {
+            "id": "batch-aml-01",
+            "medicine_id": "med-c-007",
+            "supplier_id": "sup-ernest-01",
+            "batch_number": "AML-2026-09",
+            "expiry_date": date(2027, 7, 31),
+            "received_date": date(2026, 7, 10),
+            "quantity_received": 150,
+            "quantity_remaining": 120,
+            "unit_cost_cents": 60,
+            "unit_selling_price_cents": 120,
+            "storage_location": "Cardiovascular Shelf E1",
+            "batch_status": "ACTIVE",
+        },
+    ]
+
+    for b_info in batches_data:
+        existing_b = db.query(InventoryBatch).filter_by(id=b_info["id"]).first()
+        if not existing_b:
+            batch = InventoryBatch(**b_info, is_demo=True)
+            db.add(batch)
+            db.flush()
+            db.add(
+                InventoryMovement(
+                    batch_id=batch.id,
+                    actor_id="usr-staff-001",
+                    actor_name="Dr. Sarah Lin, PharmD",
+                    actor_role="staff_pharmacist",
+                    movement_type="OPENING_STOCK",
+                    quantity_delta=batch.quantity_remaining,
+                    quantity_after=batch.quantity_remaining,
+                    reference_type="RECEIPT",
+                    reference_id=f"REC-{batch.batch_number}",
+                    reason="Initial verified physical stock inventory verification",
+                )
+            )
+            stats["inventory"] += 1
+
     db.commit()
 
     return stats

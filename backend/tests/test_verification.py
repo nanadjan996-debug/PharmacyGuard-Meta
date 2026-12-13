@@ -495,9 +495,10 @@ def test_audit_immutability_boundaries(db_session: Session):
     Test and document exact immutability boundaries for AuditEvent:
     1. Ordinary ORM instance update is BLOCKED by before_update listener.
     2. Ordinary ORM instance delete is BLOCKED by before_delete listener.
-    3. Bulk/Direct SQL queries bypass ORM mapper listeners (application/ORM-level enforcement).
+    3. Direct raw SQL UPDATE and DELETE are BLOCKED by database-level triggers.
     """
     from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError, OperationalError
 
     test_event = AuditEvent(
         actor_username="immutability_auditor",
@@ -527,14 +528,25 @@ def test_audit_immutability_boundaries(db_session: Session):
     assert "append-only" in str(exc_info.value).lower()
     db_session.rollback()
 
-    # 3. Direct SQL delete: mapper listeners only intercept ORM unit-of-work flushes.
-    # We verify that direct raw SQL bypasses mapper events (confirming ORM-level, not DB-engine-level enforcement)
-    raw_res = db_session.execute(text("DELETE FROM audit_events WHERE id = :id"), {"id": event_id})
-    db_session.commit()
-    assert raw_res.rowcount == 1
-    # Confirm it was deleted by raw SQL
-    deleted_check = db_session.query(AuditEvent).filter_by(id=event_id).first()
-    assert deleted_check is None
+    # 3. Direct SQL update/delete -> MUST BE BLOCKED by DB-level triggers
+    with pytest.raises((IntegrityError, OperationalError)):
+        db_session.execute(
+            text("UPDATE audit_events SET action = 'TAMPERED' WHERE id = :id"),
+            {"id": event_id},
+        )
+    db_session.rollback()
+
+    with pytest.raises((IntegrityError, OperationalError)):
+        db_session.execute(
+            text("DELETE FROM audit_events WHERE id = :id"),
+            {"id": event_id},
+        )
+    db_session.rollback()
+
+    # Confirm the audit record remains intact
+    still_exists = db_session.query(AuditEvent).filter_by(id=event_id).first()
+    assert still_exists is not None
+    assert still_exists.action == "TEST_AUDIT_ENTRY"
 
 
 def test_sync_findings_rollback_on_failure(db_session: Session):

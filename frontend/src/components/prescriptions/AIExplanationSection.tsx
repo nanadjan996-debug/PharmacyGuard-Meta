@@ -60,7 +60,7 @@ export const AIExplanationSection: React.FC<AIExplanationSectionProps> = ({
       className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden transition-all"
     >
       {/* Header bar */}
-      <div className="p-4 sm:p-5 bg-gradient-to-r from-sky-50/50 via-white to-indigo-50/30 dark:from-slate-850 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
+      <div className="p-4 sm:p-5 bg-gradient-to-r from-sky-50/50 via-white to-indigo-50/30 dark:from-slate-800 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center space-x-2">

@@ -100,4 +100,17 @@ def require_roles(*allowed_roles: str) -> Callable[[User], User]:
 require_staff_pharmacist = require_roles("staff_pharmacist")
 require_chief_pharmacist = require_roles("chief_pharmacist")
 require_pharmacy_student = require_roles("pharmacy_student")
+require_pharmacy_admin = require_roles("pharmacy_admin", "chief_pharmacist")
 require_any_pharmacist = require_roles("staff_pharmacist", "chief_pharmacist")
+require_patient_registry_search = require_roles(
+    "staff_pharmacist", "chief_pharmacist", "pharmacy_admin", "pharmacy_technician"
+)
+require_patient_clinical_access = require_roles(
+    "staff_pharmacist", "chief_pharmacist", "pharmacy_admin", "pharmacy_technician"
+)
+require_inventory_operator = require_roles(
+    "staff_pharmacist", "chief_pharmacist", "pharmacy_admin", "pharmacy_technician"
+)
+require_dispensing_view = require_roles(
+    "staff_pharmacist", "chief_pharmacist", "pharmacy_admin", "pharmacy_technician", "cashier"
+)

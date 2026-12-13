@@ -16,7 +16,11 @@ class CommunityConsultation(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     consultation_number: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    patient_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("patients.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     patient_identifier: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    patient_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     
     # Demographics
     age_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -79,8 +83,14 @@ class CommunityConsultation(Base):
     items: Mapped[list["CommunityConsultationItem"]] = relationship(
         "CommunityConsultationItem", back_populates="consultation", cascade="all, delete-orphan"
     )
+    patient: Mapped["Patient | None"] = relationship(
+        "Patient", back_populates="consultations", foreign_keys=[patient_id]
+    )
     findings: Mapped[list["CommunityFinding"]] = relationship(
         "CommunityFinding", back_populates="consultation", cascade="all, delete-orphan"
+    )
+    dispensing_transactions: Mapped[list["DispensingTransaction"]] = relationship(
+        "DispensingTransaction", back_populates="consultation"
     )
 
 

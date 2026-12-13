@@ -17,6 +17,9 @@ import {
   ItemConfirmPayload,
 } from '../../types/community';
 import { Button } from '../common/Button';
+import { PrescriptionScanHandoverModal } from './PrescriptionScanHandoverModal';
+import { DispensingTransaction } from '../../types/inventory_v2';
+import { DispensingReturnModal } from './DispensingReturnModal';
 
 // Synthetic sample prescriptions for immediate testing
 const SAMPLE_PRESCRIPTIONS = [
@@ -62,6 +65,8 @@ export const PrescriptionScannerStudio: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [handoverTransaction, setHandoverTransaction] = useState<DispensingTransaction | null>(null);
+  const [returnTransaction, setReturnTransaction] = useState<DispensingTransaction | null>(null);
 
   // Image Viewer Transform State
   const [zoomLevel, setZoomLevel] = useState<number>(1);
@@ -381,12 +386,45 @@ export const PrescriptionScannerStudio: React.FC = () => {
     setIsProcessing(true);
     setErrorMessage(null);
     try {
-      const updatedScan = await api.community.dispensePrescription(activeScan.id);
-      setActiveScan(updatedScan);
-      setScans((prev) => prev.map((s) => (s.id === updatedScan.id ? updatedScan : s)));
-      setSuccessMessage('Prescription marked as DISPENSED. Encounter completed.');
+      const transaction = await api.dispensing.createFromScan(activeScan.id);
+      setHandoverTransaction(transaction);
     } catch (err: any) {
       setErrorMessage(err.message || 'Dispensing failed.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleHandoverCompleted = (transaction: DispensingTransaction) => {
+    if (!activeScan) return;
+    const updatedScan = {
+      ...activeScan,
+      status: transaction.status === 'DISPENSED' ? 'DISPENSED' as const : 'VERIFICATION_COMPLETED' as const,
+      updated_at: transaction.updated_at,
+    };
+
+    setActiveScan(updatedScan);
+    setScans((previous) => previous.map((scan) => (scan.id === updatedScan.id ? updatedScan : scan)));
+    setSuccessMessage(
+      transaction.status === 'DISPENSED'
+        ? 'Connected handover completed. FEFO batches were deducted and the scan was marked dispensed.'
+        : 'Connected partial handover recorded. FEFO batches were deducted.'
+    );
+  };
+
+  const handleOpenReturn = async () => {
+    if (!activeScan) return;
+    setIsProcessing(true);
+    setErrorMessage(null);
+    try {
+      const transaction = await api.dispensing.createFromScan(activeScan.id);
+      if (!['DISPENSED', 'PARTIALLY_DISPENSED', 'PARTIALLY_RETURNED'].includes(transaction.status)) {
+        setErrorMessage(`Transaction ${transaction.transaction_number} is ${transaction.status} and cannot accept a return.`);
+        return;
+      }
+      setReturnTransaction(transaction);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Could not load the connected dispensing transaction.');
     } finally {
       setIsProcessing(false);
     }
@@ -439,7 +477,7 @@ export const PrescriptionScannerStudio: React.FC = () => {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-sky-50 text-sky-800 border border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-800 shrink-0">
-                Prescription Protocol (Phase 3)
+                Prescription Protocol
               </span>
               <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
                 Prescription Scanner & 7-Field Human Confirmation Gate
@@ -610,7 +648,7 @@ export const PrescriptionScannerStudio: React.FC = () => {
               </div>
 
               {/* Confidence Summary Banner */}
-              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <span className="text-slate-600 dark:text-slate-400">OCR Confidence:</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -709,9 +747,9 @@ export const PrescriptionScannerStudio: React.FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className="bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-3"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-3"
                     >
-                      <div className="flex flex-wrap items-center justify-between border-b border-slate-200 dark:border-slate-750 pb-2 gap-2">
+                      <div className="flex flex-wrap items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2 gap-2">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold text-sky-700 dark:text-sky-400">
                             Medication Item #{idx + 1}
@@ -975,6 +1013,12 @@ export const PrescriptionScannerStudio: React.FC = () => {
                       Prescription Dispensed
                     </span>
                   )}
+                  {activeScan.status === 'VERIFICATION_COMPLETED' && (
+                    <span className="text-amber-800 dark:text-amber-400 font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Partial Handover Recorded
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -996,7 +1040,12 @@ export const PrescriptionScannerStudio: React.FC = () => {
                       disabled={isProcessing}
                       icon={<CheckCircle2 className="w-4 h-4" />}
                     >
-                      Record Dispensing & Complete
+                      Begin Connected FEFO Handover
+                    </Button>
+                  )}
+                  {(activeScan.status === 'DISPENSED' || activeScan.status === 'VERIFICATION_COMPLETED') && (
+                    <Button variant="secondary" onClick={() => void handleOpenReturn()} disabled={isProcessing}>
+                      Return / Reverse
                     </Button>
                   )}
                 </div>
@@ -1013,6 +1062,24 @@ export const PrescriptionScannerStudio: React.FC = () => {
             and 7-Field Human Confirmation Gate.
           </p>
         </div>
+      )}
+      {activeScan && handoverTransaction && (
+        <PrescriptionScanHandoverModal
+          scan={activeScan}
+          transaction={handoverTransaction}
+          onClose={() => setHandoverTransaction(null)}
+          onCompleted={handleHandoverCompleted}
+        />
+      )}
+      {returnTransaction && (
+        <DispensingReturnModal
+          transaction={returnTransaction}
+          onClose={() => setReturnTransaction(null)}
+          onCompleted={(transaction, message) => {
+            setReturnTransaction(null);
+            setSuccessMessage(`${message} Transaction status: ${transaction.status}.`);
+          }}
+        />
       )}
 
       {/* Real-World Prescription Slip Text Intake Modal */}

@@ -5,6 +5,8 @@ import {
   Boxes,
   ShieldCheck,
   ArrowLeft,
+  Building2,
+  FileBarChart2,
 } from 'lucide-react';
 import { ChiefOversightDashboard } from './ChiefOversightDashboard';
 import { EscalationQueueTable } from './EscalationQueueTable';
@@ -12,8 +14,12 @@ import { InventoryTable } from '../inventory/InventoryTable';
 import { AuditAndOverrideLedger } from './AuditAndOverrideLedger';
 import { PrescriptionDetailPanel } from '../prescriptions/PrescriptionDetailPanel';
 import { Button } from '../common/Button';
+import { BatchInventoryView } from './BatchInventoryView';
+import { PharmacyAdministrationWorkspace } from '../administration/PharmacyAdministrationWorkspace';
+import { useAuth } from '../../context/AuthContext';
+import { OperationsReport } from './OperationsReport';
 
-export type ChiefOversightTab = 'overview' | 'escalations' | 'inventory' | 'audit';
+export type ChiefOversightTab = 'overview' | 'escalations' | 'inventory' | 'batches' | 'audit' | 'reports' | 'administration';
 
 export interface ChiefOversightWorkspaceProps {
   initialTab?: ChiefOversightTab;
@@ -22,10 +28,11 @@ export interface ChiefOversightWorkspaceProps {
 export const ChiefOversightWorkspace: React.FC<ChiefOversightWorkspaceProps> = ({
   initialTab = 'overview',
 }) => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ChiefOversightTab>(() => {
     if (typeof window !== 'undefined') {
       const tabParam = new URLSearchParams(window.location.search).get('tab') as ChiefOversightTab;
-      if (tabParam && ['overview', 'escalations', 'inventory', 'audit'].includes(tabParam)) {
+      if (tabParam && ['overview', 'escalations', 'inventory', 'batches', 'audit', 'reports', 'administration'].includes(tabParam)) {
         return tabParam;
       }
     }
@@ -63,7 +70,7 @@ export const ChiefOversightWorkspace: React.FC<ChiefOversightWorkspaceProps> = (
   useEffect(() => {
     const handlePopState = () => {
       const tabParam = new URLSearchParams(window.location.search).get('tab') as ChiefOversightTab;
-      if (tabParam && ['overview', 'escalations', 'inventory', 'audit'].includes(tabParam)) {
+      if (tabParam && ['overview', 'escalations', 'inventory', 'batches', 'audit', 'reports', 'administration'].includes(tabParam)) {
         setActiveTab(tabParam);
       }
     };
@@ -120,14 +127,26 @@ export const ChiefOversightWorkspace: React.FC<ChiefOversightWorkspaceProps> = (
               }`}
             >
               <ShieldAlert className="w-4 h-4" />
-              Escalations Workstation
+              Escalations
+            </button>
+
+            <button
+              onClick={() => handleTabChange('batches')}
+              className={`pb-3 px-2 border-b-2 flex items-center gap-2 whitespace-nowrap transition ${
+                activeTab === 'batches'
+                  ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400 font-semibold'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <Boxes className="w-4 h-4" />
+              Batch & Expiry Inventory
             </button>
 
             <button
               onClick={() => handleTabChange('inventory')}
               className={`pb-3 px-2 border-b-2 flex items-center gap-2 whitespace-nowrap transition ${
                 activeTab === 'inventory'
-                  ? 'border-emerald-600 text-emerald-700 dark:text-emerald-400 font-semibold'
+                  ? 'border-blue-600 text-blue-700 dark:text-blue-400 font-semibold'
                   : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
@@ -144,8 +163,34 @@ export const ChiefOversightWorkspace: React.FC<ChiefOversightWorkspaceProps> = (
               }`}
             >
               <ShieldCheck className="w-4 h-4" />
-              Audit & Override Ledger
+              Safety and activity
             </button>
+
+            <button
+              onClick={() => handleTabChange('reports')}
+              className={`pb-3 px-2 border-b-2 flex items-center gap-2 whitespace-nowrap transition ${
+                activeTab === 'reports'
+                  ? 'border-sky-600 text-sky-700 dark:text-sky-400 font-semibold'
+                  : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <FileBarChart2 className="w-4 h-4" />
+              Operational Reports
+            </button>
+
+            {user?.roles.some((role) => role === 'pharmacy_admin' || role === 'chief_pharmacist') && (
+              <button
+                onClick={() => handleTabChange('administration')}
+                className={`pb-3 px-2 border-b-2 flex items-center gap-2 whitespace-nowrap transition ${
+                  activeTab === 'administration'
+                    ? 'border-sky-600 text-sky-700 dark:text-sky-400 font-semibold'
+                    : 'border-transparent text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                <Building2 className="w-4 h-4" />
+                Pharmacy Administration
+              </button>
+            )}
           </div>
 
           {/* Active Tab Content */}
@@ -163,6 +208,8 @@ export const ChiefOversightWorkspace: React.FC<ChiefOversightWorkspaceProps> = (
               />
             )}
 
+            {activeTab === 'batches' && <BatchInventoryView />}
+
             {activeTab === 'inventory' && (
               <InventoryTable
                 initialMedicationIdForRestock={restockMedicationId}
@@ -171,6 +218,12 @@ export const ChiefOversightWorkspace: React.FC<ChiefOversightWorkspaceProps> = (
             )}
 
             {activeTab === 'audit' && <AuditAndOverrideLedger />}
+
+            {activeTab === 'reports' && <OperationsReport />}
+
+            {activeTab === 'administration' && user?.roles.some((role) => role === 'pharmacy_admin' || role === 'chief_pharmacist') && (
+              <PharmacyAdministrationWorkspace />
+            )}
           </div>
         </>
       )}

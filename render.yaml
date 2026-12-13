@@ -1,4 +1,4 @@
-services:
+﻿services:
   - type: web
     name: pharmacyguard
     runtime: docker
@@ -7,6 +7,12 @@ services:
     envVars:
       - key: ENVIRONMENT
         value: production
+      # Trust exactly one proxy hop (Render's load balancer) for X-Forwarded-For in audit logs.
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      # NOTE: the free plan has an ephemeral filesystem. Set DATABASE_URL to a managed Postgres
+      # instance (or use a paid plan with a persistent disk) or SQLite data and the audit trail
+      # are lost on every redeploy.
       - key: SECRET_KEY
         generateValue: true
       - key: AI_PROVIDER

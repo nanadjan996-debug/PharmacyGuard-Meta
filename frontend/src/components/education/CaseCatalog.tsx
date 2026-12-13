@@ -18,6 +18,7 @@ import { StatusBadge } from '../common/StatusBadge';
 import { Button } from '../common/Button';
 import { SkeletonLoader } from '../common/SkeletonLoader';
 import { EmptyState } from '../common/EmptyState';
+import { humanizeLabel } from '../../utils/display';
 
 export interface CaseCatalogProps {
   onSelectCase: (caseId: string) => void;
@@ -131,7 +132,7 @@ export const CaseCatalog: React.FC<CaseCatalogProps> = ({
       <div className="bg-gradient-to-r from-indigo-900/90 via-slate-900 to-indigo-950 p-6 rounded-2xl border border-indigo-800/40 shadow-sm text-white">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-medium border border-indigo-400/30">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-100 text-xs font-medium border border-indigo-400/30">
               <GraduationCap className="w-3.5 h-3.5" />
               <span>Inpatient & Regional Clinical Cases</span>
             </div>
@@ -162,7 +163,7 @@ export const CaseCatalog: React.FC<CaseCatalogProps> = ({
         </div>
 
         {/* Advisory Disclaimer */}
-        <div className="mt-4 pt-3 border-t border-indigo-800/30 text-xs text-indigo-300/80 flex items-center gap-2">
+        <div className="mt-4 pt-3 border-t border-indigo-800/30 text-xs text-indigo-100 flex items-center gap-2">
           <Sparkles className="w-3.5 h-3.5 shrink-0 text-indigo-400" />
           <span>Simulated hospital encounters & unconventional therapy protocols. Evaluated across objective 100-point rubrics.</span>
         </div>
@@ -312,7 +313,7 @@ export const CaseCatalog: React.FC<CaseCatalogProps> = ({
                     </h2>
                     <div className="flex items-center gap-1.5 mt-1.5 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
                       <Target className="w-3 h-3 shrink-0" />
-                      <span>{caseItem.category.replace(/_/g, ' ')}</span>
+                      <span>{humanizeLabel(caseItem.category)}</span>
                     </div>
                   </div>
 
@@ -347,14 +348,14 @@ export const CaseCatalog: React.FC<CaseCatalogProps> = ({
                           {caseItem.attempts_count} attempt{caseItem.attempts_count === 1 ? '' : 's'}
                         </span>
                         {caseItem.best_score !== null && (
-                          <span className="flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                          <span className="flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
                             <Award className="w-3.5 h-3.5" />
                             Best: {caseItem.best_score}/100
                           </span>
                         )}
                       </div>
                     ) : (
-                      <span className="flex items-center gap-1 text-slate-400">
+                      <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
                         <BookOpen className="w-3.5 h-3.5" />
                         Ready to begin
                       </span>

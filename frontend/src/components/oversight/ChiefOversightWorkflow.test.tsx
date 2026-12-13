@@ -614,7 +614,7 @@ describe('PharmacyGuard Stage 3: Chief Pharmacist Oversight & Workstation', () =
       });
 
       // Switch to System Audit Stream tab
-      const auditTabBtn = screen.getByRole('button', { name: /system audit stream/i });
+      const auditTabBtn = screen.getByRole('button', { name: /activity log/i });
       fireEvent.click(auditTabBtn);
 
       await waitFor(() => {
@@ -637,11 +637,11 @@ describe('PharmacyGuard Stage 3: Chief Pharmacist Oversight & Workstation', () =
       });
 
       // Click "Escalations Workstation" tab
-      const escalationsTab = screen.getByRole('button', { name: /escalations workstation/i });
+      const escalationsTab = screen.getByRole('button', { name: /^escalations$/i });
       fireEvent.click(escalationsTab);
 
       await waitFor(() => {
-        expect(screen.getByText(/Chief Pharmacist Escalation Workstation/i)).toBeInTheDocument();
+        expect(screen.getByText(/Chief Pharmacist escalations/i)).toBeInTheDocument();
       });
 
       // Click "Central Inventory" tab
@@ -653,12 +653,50 @@ describe('PharmacyGuard Stage 3: Chief Pharmacist Oversight & Workstation', () =
       });
 
       // Click "Audit & Override Ledger" tab
-      const auditTab = screen.getByRole('button', { name: /audit & override ledger/i });
+      const auditTab = screen.getByRole('button', { name: /safety and activity/i });
       fireEvent.click(auditTab);
 
       await waitFor(() => {
-        expect(screen.getByText(/Compliance, Safety Overrides & System Audit Ledger/i)).toBeInTheDocument();
+        expect(screen.getByText(/Safety decisions and activity/i)).toBeInTheDocument();
       });
+
+      vi.spyOn(api.reports, 'getOperationsReport').mockResolvedValue({
+        start_date: '2026-02-01',
+        end_date: '2026-02-28',
+        consultations: { total: 0, counts: {} },
+        prescription_scans: { total: 0, counts: {} },
+        legacy_prescriptions: { total: 0, counts: {} },
+        referrals: 0,
+        dispensing: { total: 0, counts: {} },
+        completed_dispensing_transactions: 0,
+        units_dispensed: 0,
+        customer_returns: { total: 0, counts: {} },
+        returned_units: 0,
+        return_dispositions: {},
+        inventory_movements: { total: 0, counts: {} },
+        inventory_quantity_delta_by_type: {},
+        pharmacist_reviews: { total: 0, counts: {} },
+        audit_events: { total: 0, counts: {} },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /operational reports/i }));
+      expect(await screen.findByText('Pharmacy Operational Report')).toBeInTheDocument();
+
+      vi.spyOn(api.pharmacy, 'getProfile').mockResolvedValue({
+        id: 'profile-001',
+        name: 'Community Pharmacy',
+        license_number: 'PC-GH-001',
+        superintendent_pharmacist_name: 'Chief Pharmacist',
+        superintendent_pharmacist_pin: 'PHARM-001',
+        phone: '+233240000001',
+        email: 'pharmacy@example.test',
+        address: '1 Main Street',
+        locality: 'Accra',
+        is_active: true,
+        customer_return_policy: 'QUARANTINE',
+      });
+      vi.spyOn(api.staff, 'list').mockResolvedValue([]);
+      fireEvent.click(screen.getByRole('button', { name: /pharmacy administration/i }));
+      expect(await screen.findByRole('heading', { name: 'Pharmacy Administration' })).toBeInTheDocument();
     });
   });
 });

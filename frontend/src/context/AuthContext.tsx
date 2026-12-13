@@ -1,26 +1,10 @@
 /**
  * PharmacyGuard — Authentication Context & Provider
- * Manages user session, token restoration, role-based access,
- * and live backend demo role switching.
+ * Manages user session, token restoration, and role-based access.
  */
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { api, ApiError } from '../services/api';
-import { UserProfileResponse, LoginRequest, UserRole } from '../types/api';
-
-export const DEMO_CREDENTIALS: Record<UserRole, LoginRequest> = {
-  staff_pharmacist: {
-    username: 'pharmacist_demo',
-    password: 'StaffDemoPassword2026!',
-  },
-  chief_pharmacist: {
-    username: 'chief_demo',
-    password: 'ChiefDemoPassword2026!',
-  },
-  pharmacy_student: {
-    username: 'student_demo',
-    password: 'StudentDemoPassword2026!',
-  },
-};
+import { UserProfileResponse, LoginRequest } from '../types/api';
 
 export interface AuthContextType {
   user: UserProfileResponse | null;
@@ -30,7 +14,6 @@ export interface AuthContextType {
   error: string | null;
   login: (credentials: LoginRequest) => Promise<UserProfileResponse>;
   logout: () => Promise<void>;
-  switchRole: (role: UserRole) => Promise<UserProfileResponse>;
   clearError: () => void;
   hasRole: (role: string) => boolean;
 }
@@ -62,26 +45,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let isMounted = true;
 
     async function initSession() {
-      // Check for deep-link / demo autologin query parameter
-      if (typeof window !== 'undefined') {
-        try {
-          const params = new URLSearchParams(window.location.search);
-          const autoRole = params.get('autologin') as UserRole;
-          if (autoRole && DEMO_CREDENTIALS[autoRole]) {
-            const res = await api.auth.login(DEMO_CREDENTIALS[autoRole]);
-            if (isMounted) {
-              api.setToken(res.access_token);
-              setToken(res.access_token);
-              setUser(res.user);
-              setIsLoading(false);
-            }
-            return;
-          }
-        } catch {
-          // Fall back to normal token restoration
-        }
-      }
-
       const storedToken = api.getToken();
       if (!storedToken) {
         if (isMounted) {
@@ -160,21 +123,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, [token]);
 
-  /**
-   * Switch demo role via real backend authentication.
-   * Never fabricates state; calls POST /auth/login with the role's demo credentials.
-   */
-  const switchRole = useCallback(
-    async (role: UserRole): Promise<UserProfileResponse> => {
-      const credentials = DEMO_CREDENTIALS[role];
-      if (!credentials) {
-        throw new Error(`Invalid demo role: ${role}`);
-      }
-      return await login(credentials);
-    },
-    [login]
-  );
-
   const hasRole = useCallback(
     (role: string): boolean => {
       if (!user || !user.roles) return false;
@@ -191,7 +139,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     error,
     login,
     logout,
-    switchRole,
     clearError,
     hasRole,
   };

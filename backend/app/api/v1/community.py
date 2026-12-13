@@ -51,38 +51,25 @@ VALID_LIFECYCLE_TRANSITIONS = {
 }
 
 
+def _load_json_list(raw, field: str, consultation_id: str, fallback=None) -> list:
+    """Parse a stored JSON list column; log and fall back instead of failing the whole response."""
+    if not raw:
+        return []
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        logger.warning("Corrupt JSON in consultation %s field %s", consultation_id, field)
+        return fallback if fallback is not None else []
+
+
 def _serialize_consultation(
     c: CommunityConsultation, uncovered_areas: list[str] | None = None
 ) -> CommunityConsultationResponse:
-    symptoms = []
-    try:
-        symptoms = json.loads(c.symptoms_json) if c.symptoms_json else []
-    except Exception:
-        symptoms = [c.symptoms_json]
-
-    allergies = []
-    try:
-        allergies = json.loads(c.allergies_json) if c.allergies_json else []
-    except Exception:
-        allergies = []
-
-    meds = []
-    try:
-        meds = json.loads(c.current_medications_json) if c.current_medications_json else []
-    except Exception:
-        meds = []
-
-    med_history = []
-    try:
-        med_history = json.loads(getattr(c, "medical_history_json", "[]") or "[]")
-    except Exception:
-        med_history = []
-
-    diag_tests = []
-    try:
-        diag_tests = json.loads(getattr(c, "diagnostic_tests_json", "[]") or "[]")
-    except Exception:
-        diag_tests = []
+    symptoms = _load_json_list(c.symptoms_json, "symptoms_json", c.id, fallback=[c.symptoms_json])
+    allergies = _load_json_list(c.allergies_json, "allergies_json", c.id)
+    meds = _load_json_list(c.current_medications_json, "current_medications_json", c.id)
+    med_history = _load_json_list(getattr(c, "medical_history_json", None), "medical_history_json", c.id)
+    diag_tests = _load_json_list(getattr(c, "diagnostic_tests_json", None), "diagnostic_tests_json", c.id)
 
     items = [
         ConsultationItemResponse(
@@ -747,34 +734,15 @@ def dispense_community_prescription(
     current_user: User = Depends(require_any_pharmacist),
     db: Session = Depends(get_db),
 ) -> PrescriptionScanResponse:
-    """Dispenses confirmed prescription items after human gate validation."""
+    """Compatibility endpoint: status-only dispensing is no longer allowed."""
     scan = db.query(CommunityPrescriptionScan).filter_by(id=id).first()
     if not scan:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Prescription scan not found")
 
-    if scan.status != "HUMAN_CONFIRMED":
+    if scan.status not in {"DISPENSED", "VERIFICATION_COMPLETED"}:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Dispensing Invariant Blocked: Prescription must be in HUMAN_CONFIRMED state (currently {scan.status}). "
-                   f"The reviewing pharmacist must confirm all 7 core fields before dispensing.",
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A prescription cannot be marked dispensed without completing a connected FEFO inventory handover.",
         )
-
-    scan.status = "DISPENSED"
-    actor_role = ",".join([r.role_id for r in current_user.roles]) if current_user.roles else "pharmacist"
-    audit = AuditEvent(
-        id=str(uuid.uuid4()),
-        actor_username=current_user.username,
-        actor_role=actor_role,
-        action="COMMUNITY_PRESCRIPTION_DISPENSED",
-        entity_type="CommunityPrescriptionScan",
-        entity_id=scan.id,
-        details=json.dumps({
-            "scan_number": scan.scan_number,
-            "final_status": "DISPENSED",
-        }),
-    )
-    db.add(audit)
-    db.commit()
-    db.refresh(scan)
     return _serialize_scan(scan)
 

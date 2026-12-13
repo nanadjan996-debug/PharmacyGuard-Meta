@@ -14,15 +14,15 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium shadow-sm focus-visible:ring-emerald-500 disabled:bg-emerald-400 dark:disabled:bg-emerald-800',
+    'bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white font-medium shadow-sm focus-visible:ring-emerald-600 disabled:bg-slate-600 dark:disabled:bg-slate-700',
   secondary:
-    'bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-600 dark:text-slate-100 font-medium focus-visible:ring-slate-400 disabled:opacity-50',
+    'bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 dark:active:bg-slate-600 dark:text-slate-100 font-medium focus-visible:ring-slate-400',
   danger:
-    'bg-red-600 hover:bg-red-700 active:bg-red-800 text-white font-medium shadow-sm focus-visible:ring-red-500 disabled:bg-red-400 dark:disabled:bg-red-900',
+    'bg-red-700 hover:bg-red-800 active:bg-red-900 text-white font-medium shadow-sm focus-visible:ring-red-600 disabled:bg-slate-600 dark:disabled:bg-slate-700',
   outline:
-    'border border-slate-300 hover:bg-slate-100 active:bg-slate-200 text-slate-700 dark:border-slate-700 dark:hover:bg-slate-800 dark:text-slate-300 font-medium focus-visible:ring-slate-400 disabled:opacity-50',
+    'border border-slate-300 hover:bg-slate-100 active:bg-slate-200 text-slate-700 dark:border-slate-700 dark:hover:bg-slate-800 dark:text-slate-300 font-medium focus-visible:ring-slate-400',
   ghost:
-    'text-slate-700 hover:bg-slate-100 active:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-medium focus-visible:ring-slate-400 disabled:opacity-40',
+    'text-slate-700 hover:bg-slate-100 active:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800 dark:active:bg-slate-700 font-medium focus-visible:ring-slate-400',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

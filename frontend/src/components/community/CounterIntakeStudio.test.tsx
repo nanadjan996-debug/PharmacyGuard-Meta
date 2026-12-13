@@ -225,7 +225,7 @@ describe('PharmacyGuard Community Edition: CounterIntakeStudio', () => {
     const addSymptomBtn = screen.getByRole('button', { name: /Add Symptom/i });
     fireEvent.click(addSymptomBtn);
 
-    expect(screen.getByText('dysphagia')).toBeInTheDocument();
+    expect(screen.getByText('Dysphagia')).toBeInTheDocument();
 
     // 2. Add comorbidity from quick-picks and custom
     const htnChip = screen.getByText('Hypertension');
@@ -300,6 +300,14 @@ describe('PharmacyGuard Community Edition: CounterIntakeStudio', () => {
     expect(screen.getByText(/500mg • Tablet/i)).toBeInTheDocument();
   }, 15000);
 
+  it('does not pre-populate a Penicillin allergy by default and treats empty allergies as NOT_COLLECTED', async () => {
+    render(<CounterIntakeStudio />);
+
+    expect(screen.queryByText('Penicillin')).not.toBeInTheDocument();
+    expect(screen.getByText(/No allergies have been entered/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not confirm that the patient has no allergies/i)).toBeInTheDocument();
+  });
+
   it('renders clinical practice boundary notice and evaluated rule transparency upon non-red-flag evaluation', async () => {
     vi.spyOn(api.community, 'createConsultation').mockResolvedValueOnce({
       ...mockCleanConsultation,
@@ -314,11 +322,11 @@ describe('PharmacyGuard Community Edition: CounterIntakeStudio', () => {
 
     await waitFor(() => {
       expect(screen.getByText(/No Critical Red Flags Detected/i)).toBeInTheDocument();
-      expect(screen.getByText(/Clinical Scope & Practice Boundary Notice/i)).toBeInTheDocument();
-      expect(screen.getByText(/Evaluated Protocols \(5\)/i)).toBeInTheDocument();
-      expect(screen.getByText(/Recorded Elements Outside Triage Rule Set:/i)).toBeInTheDocument();
+      expect(screen.getByText(/About these safety checks/i)).toBeInTheDocument();
+      expect(screen.getByText(/Checks completed \(5\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/Other details recorded:/i)).toBeInTheDocument();
       expect(screen.getByText(/Dysphagia \(no configured triage rule\)/i)).toBeInTheDocument();
-      expect(screen.getByText(/ABSENCE OF AN AUTOMATED ALERT DOES NOT CONSTITUTE A FINDING OF CLINICAL SAFETY/i)).toBeInTheDocument();
+      expect(screen.getByText(/A lack of alerts does not guarantee that treatment is safe/i)).toBeInTheDocument();
     });
   }, 15000);
 });

@@ -103,51 +103,51 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
     >
       <form onSubmit={handleSubmit} className="space-y-6" data-testid="escalation-resolution-form">
         {/* Prescription & Escalation Context Box */}
-        <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800/80">
             <div>
-              <span className="text-xs font-mono text-indigo-400 font-semibold">
+              <span className="text-xs font-mono font-semibold text-indigo-700 dark:text-indigo-400">
                 {escalation.prescription_number}
               </span>
-              <h4 className="text-sm font-semibold text-white mt-0.5">
-                {escalation.patient_name} <span className="text-xs text-slate-400 font-normal">MRN: {escalation.patient_mrn}</span>
+              <h4 className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
+                {escalation.patient_name} <span className="text-xs font-normal text-slate-600 dark:text-slate-400">MRN: {escalation.patient_mrn}</span>
               </h4>
             </div>
             <div className="flex items-center gap-2">
               {isHighSeverity && <SeverityBadge severity="HIGH" />}
-              <span className="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-medium">
+              <span className="rounded bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-200">
                 {escalation.findings_count} finding{escalation.findings_count === 1 ? '' : 's'}
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-400">
+          <div className="grid grid-cols-1 gap-3 text-xs text-slate-700 dark:text-slate-300 sm:grid-cols-2">
             <div>
-              <span className="text-slate-500 block">Prescribing Clinician</span>
-              <span className="text-slate-200 font-medium">{escalation.prescriber_name}</span> ({escalation.prescriber_department})
+              <span className="block text-slate-700 dark:text-slate-400">Prescribing Clinician</span>
+              <span className="font-medium text-slate-900 dark:text-slate-200">{escalation.prescriber_name}</span> ({escalation.prescriber_department})
             </div>
             <div>
-              <span className="text-slate-500 block">Escalated By</span>
-              <span className="text-slate-200 font-medium">{escalation.escalated_by_name}</span>
+              <span className="block text-slate-700 dark:text-slate-400">Escalated By</span>
+              <span className="font-medium text-slate-900 dark:text-slate-200">{escalation.escalated_by_name}</span>
             </div>
           </div>
 
           {/* Escalation Reason Cited by Staff */}
-          <div className="p-3 bg-amber-950/30 border border-amber-900/40 rounded-lg">
-            <span className="text-xs font-semibold text-amber-400 block mb-1 flex items-center gap-1.5">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/30">
+            <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
               <AlertTriangle className="w-3.5 h-3.5" />
               Staff Pharmacist Escalation Reason:
             </span>
-            <p className="text-xs text-amber-200/90 whitespace-pre-wrap">{escalation.escalation_reason}</p>
+            <p className="whitespace-pre-wrap text-xs text-amber-900 dark:text-amber-200">{escalation.escalation_reason}</p>
           </div>
         </div>
 
         {/* High Severity Mandatory Warning */}
         {isHighSeverity && (
-          <div className="p-3 bg-rose-950/40 border border-rose-900/50 rounded-lg flex items-start gap-2.5 text-xs text-rose-300">
-            <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-200">
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-700 dark:text-rose-300" />
             <div>
-              <span className="font-semibold block text-rose-200">High-Severity Findings Present</span>
+              <span className="block font-semibold text-rose-900 dark:text-rose-200">High-Severity Findings Present</span>
               Approving this prescription requires supervisory clinical rationale. Your determination and notes will be permanently logged in the compliance audit trail.
             </div>
           </div>
@@ -155,7 +155,7 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
 
         {/* Action Selector */}
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+          <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
             Supervisory Determination Action
           </label>
           <div className="grid grid-cols-1 gap-2.5">
@@ -163,8 +163,8 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
             <label
               className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
                 action === 'APPROVED_BY_CHIEF'
-                  ? 'bg-emerald-950/30 border-emerald-500/60 ring-1 ring-emerald-500/40'
-                  : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                  ? 'bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600/40 dark:bg-emerald-950/30 dark:border-emerald-500/60 dark:ring-emerald-500/40'
+                  : 'bg-white border-slate-300 hover:border-slate-400 dark:bg-slate-900/70 dark:border-slate-800 dark:hover:border-slate-700'
               }`}
             >
               <input
@@ -176,11 +176,11 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
                 className="mt-1 text-emerald-600 focus:ring-emerald-500"
               />
               <div>
-                <span className="text-sm font-semibold text-white flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                   Accept & Clear Clinical Hold (Approved by Chief)
                 </span>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-slate-700 dark:text-slate-300">
                   Authorize prescription dispensing under Chief Pharmacist authority, overriding staff escalation holds.
                 </p>
               </div>
@@ -190,8 +190,8 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
             <label
               className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
                 action === 'APPROVED_AFTER_CLARIFICATION'
-                  ? 'bg-blue-950/30 border-blue-500/60 ring-1 ring-blue-500/40'
-                  : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                  ? 'bg-blue-50 border-blue-600 ring-1 ring-blue-600/40 dark:bg-blue-950/30 dark:border-blue-500/60 dark:ring-blue-500/40'
+                  : 'bg-white border-slate-300 hover:border-slate-400 dark:bg-slate-900/70 dark:border-slate-800 dark:hover:border-slate-700'
               }`}
             >
               <input
@@ -203,11 +203,11 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
                 className="mt-1 text-blue-600 focus:ring-blue-500"
               />
               <div>
-                <span className="text-sm font-semibold text-white flex items-center gap-2">
-                  <FileCheck2 className="w-4 h-4 text-blue-400" />
+                <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <FileCheck2 className="h-4 w-4 text-blue-700 dark:text-blue-400" />
                   Approve After Prescriber Clarification
                 </span>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-slate-700 dark:text-slate-300">
                   Prescriber was consulted directly and confirmed dosing, clinical justification, or therapeutic strategy.
                 </p>
               </div>
@@ -217,8 +217,8 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
             <label
               className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition ${
                 action === 'REJECTED_RETURNED_TO_PRESCRIBER'
-                  ? 'bg-rose-950/30 border-rose-500/60 ring-1 ring-rose-500/40'
-                  : 'bg-slate-900/70 border-slate-800 hover:border-slate-700'
+                  ? 'bg-rose-50 border-rose-600 ring-1 ring-rose-600/40 dark:bg-rose-950/30 dark:border-rose-500/60 dark:ring-rose-500/40'
+                  : 'bg-white border-slate-300 hover:border-slate-400 dark:bg-slate-900/70 dark:border-slate-800 dark:hover:border-slate-700'
               }`}
             >
               <input
@@ -230,11 +230,11 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
                 className="mt-1 text-rose-600 focus:ring-rose-500"
               />
               <div>
-                <span className="text-sm font-semibold text-white flex items-center gap-2">
-                  <XCircle className="w-4 h-4 text-rose-400" />
+                <span className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <XCircle className="h-4 w-4 text-rose-700 dark:text-rose-400" />
                   Reject & Return to Prescriber
                 </span>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-slate-700 dark:text-slate-300">
                   Refuse dispensing and cancel order. Returns prescription to clinic with clinical findings for re-authoring.
                 </p>
               </div>
@@ -245,10 +245,10 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
         {/* Resolution Notes Textarea */}
         <div>
           <div className="flex justify-between items-center mb-1.5">
-            <label htmlFor="resolution-notes" className="text-xs font-semibold text-slate-300">
-              Clinical Determination & Supervisory Rationale Notes <span className="text-rose-400">*</span>
+            <label htmlFor="resolution-notes" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Clinical Determination & Supervisory Rationale Notes <span className="text-rose-700 dark:text-rose-400">*</span>
             </label>
-            <span className={`text-[11px] font-mono ${trimmedNotes.length < 5 ? 'text-amber-400' : 'text-slate-400'}`}>
+            <span className={`text-[11px] font-mono ${trimmedNotes.length < 5 ? 'text-amber-800 dark:text-amber-300' : 'text-slate-600 dark:text-slate-400'}`}>
               {trimmedNotes.length}/5 min chars
             </span>
           </div>
@@ -263,9 +263,9 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
                 ? 'Document specific clinical justification, physician discussion notes, lab values, or risk mitigation strategy...'
                 : 'Document determination details, communication with clinical team, or basis for decision...'
             }
-            className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm text-slate-200 placeholder-slate-500 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
+            className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder-slate-600 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:placeholder-slate-400"
           />
-          <p className="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+          <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-600 dark:text-slate-400">
             <HelpCircle className="w-3 h-3" />
             Backend requires at least 5 non-whitespace characters. Notes are saved permanently to the compliance audit log.
           </p>
@@ -273,14 +273,14 @@ export const EscalationResolutionModal: React.FC<EscalationResolutionModalProps>
 
         {/* Error Alert */}
         {error && (
-          <div className="p-3 bg-rose-950/60 border border-rose-800 text-rose-200 rounded-lg text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-400" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Modal Actions */}
-        <div className="flex justify-end gap-3 pt-3 border-t border-slate-800">
+        <div className="flex justify-end gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
           <Button
             type="button"
             variant="ghost"
