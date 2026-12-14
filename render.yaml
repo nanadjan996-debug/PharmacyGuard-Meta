@@ -1,4 +1,4 @@
-﻿services:
+services:
   - type: web
     name: pharmacyguard
     runtime: docker
@@ -13,6 +13,17 @@
       # NOTE: the free plan has an ephemeral filesystem. Set DATABASE_URL to a managed Postgres
       # instance (or use a paid plan with a persistent disk) or SQLite data and the audit trail
       # are lost on every redeploy.
+      # First-run Chief Pharmacist (superintendent). Created only if no chief exists yet.
+      # Set BOOTSTRAP_CHIEF_PASSWORD (12+ chars) in the Render dashboard; the chief must
+      # replace it at first sign-in, then creates logins for the rest of the team.
+      - key: BOOTSTRAP_CHIEF_USERNAME
+        value: chief
+      - key: BOOTSTRAP_CHIEF_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_CHIEF_EMAIL
+        sync: false
+      - key: BOOTSTRAP_CHIEF_FULL_NAME
+        sync: false
       - key: SECRET_KEY
         generateValue: true
       - key: AI_PROVIDER

@@ -16,6 +16,7 @@ export interface StaffMember {
   qualification?: string | null;
   roles: StaffRoleId[];
   is_active: boolean;
+  must_change_password?: boolean;
   last_login_at?: string | null;
   created_at: string;
 }

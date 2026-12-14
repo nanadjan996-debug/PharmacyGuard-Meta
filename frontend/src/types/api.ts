@@ -41,6 +41,7 @@ export interface UserProfileResponse {
   full_name: string;
   roles: string[];
   is_active: boolean;
+  must_change_password?: boolean;
 }
 
 export interface TokenResponse {

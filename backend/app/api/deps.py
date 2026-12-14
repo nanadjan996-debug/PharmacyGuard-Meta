@@ -12,7 +12,7 @@ from app.models.revoked_token import RevokedToken
 security_scheme = HTTPBearer(auto_error=False)
 
 
-def get_current_user(
+def get_current_user_allow_password_change(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -75,6 +75,20 @@ def get_current_user(
             detail="User account is inactive",
         )
 
+    return user
+
+
+def get_current_user(user: User = Depends(get_current_user_allow_password_change)) -> User:
+    """
+    Authenticated, active user whose password is not a temporary one.
+    Accounts flagged must_change_password may only reach the password-change,
+    profile and logout endpoints until they choose their own password.
+    """
+    if user.must_change_password:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="PASSWORD_CHANGE_REQUIRED",
+        )
     return user
 
 

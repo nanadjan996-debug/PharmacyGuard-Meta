@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     # Maximum accepted size of a base64-encoded prescription image (~10 MB of binary data).
     MAX_PRESCRIPTION_IMAGE_BASE64_CHARS: int = 14_000_000
 
+    # First-run Chief Pharmacist. Created at startup only if no chief_pharmacist account exists.
+    # The account must change this password at first sign-in.
+    BOOTSTRAP_CHIEF_USERNAME: str | None = None
+    BOOTSTRAP_CHIEF_PASSWORD: str | None = None
+    BOOTSTRAP_CHIEF_EMAIL: str = "chief@pharmacyguard.local"
+    BOOTSTRAP_CHIEF_FULL_NAME: str = "Chief Pharmacist"
+
     # SQLite Database URL
     DATABASE_URL: str = "sqlite:///./pharmacyguard.db"
     

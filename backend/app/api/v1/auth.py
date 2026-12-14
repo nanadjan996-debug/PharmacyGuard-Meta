@@ -8,14 +8,22 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user, security_scheme
+from app.api.deps import get_db, get_current_user_allow_password_change, security_scheme
 from app.config import settings
 from app.core.http import get_client_ip
 from app.core.security import verify_password, create_access_token, decode_access_token, get_token_identifier
 from app.models.user import User
 from app.models.audit import AuditEvent
 from app.models.revoked_token import RevokedToken
-from app.schemas.auth import LoginRequest, TokenResponse, UserProfileResponse, LogoutResponse
+from app.core.security import hash_password
+from app.schemas.auth import (
+    ChangePasswordRequest,
+    ChangePasswordResponse,
+    LoginRequest,
+    LogoutResponse,
+    TokenResponse,
+    UserProfileResponse,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -179,13 +187,14 @@ def login(
             full_name=user.full_name,
             roles=roles,
             is_active=user.is_active,
+            must_change_password=user.must_change_password,
         ),
     )
 
 
 @router.get("/me", response_model=UserProfileResponse)
 def get_current_user_profile(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_allow_password_change),
 ) -> UserProfileResponse:
     """Retrieve the current authenticated user's profile and server-verified roles."""
     roles = [ur.role_id for ur in current_user.roles]
@@ -196,6 +205,7 @@ def get_current_user_profile(
         full_name=current_user.full_name,
         roles=roles,
         is_active=current_user.is_active,
+        must_change_password=current_user.must_change_password,
     )
 
 
@@ -203,7 +213,7 @@ def get_current_user_profile(
 def logout(
     request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_scheme),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user_allow_password_change),
     db: Session = Depends(get_db),
 ) -> LogoutResponse:
     """
@@ -252,3 +262,58 @@ def logout(
     db.commit()
 
     return LogoutResponse()
+
+
+@router.post("/change-password", response_model=ChangePasswordResponse)
+def change_password(
+    payload: ChangePasswordRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user_allow_password_change),
+    db: Session = Depends(get_db),
+) -> ChangePasswordResponse:
+    """Let a signed-in user choose their own password. Clears any temporary-password flag."""
+    client_ip = get_client_ip(request)
+    roles = [ur.role_id for ur in current_user.roles]
+
+    if _is_login_locked_out(db, current_user.username):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed attempts. Try again later.",
+        )
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        db.add(
+            AuditEvent(
+                actor_id=current_user.id,
+                actor_username=current_user.username,
+                actor_role=",".join(roles),
+                action="LOGIN_FAILED",
+                entity_type="User",
+                entity_id=current_user.id,
+                details=json.dumps({"reason": "change_password_wrong_current"}),
+                ip_address=client_ip,
+            )
+        )
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect.")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="New password must be different from the current password.",
+        )
+
+    current_user.hashed_password = hash_password(payload.new_password)
+    current_user.must_change_password = False
+    db.add(
+        AuditEvent(
+            actor_id=current_user.id,
+            actor_username=current_user.username,
+            actor_role=",".join(roles),
+            action="PASSWORD_CHANGED",
+            entity_type="User",
+            entity_id=current_user.id,
+            details=json.dumps({"self_service": True}),
+            ip_address=client_ip,
+        )
+    )
+    db.commit()
+    return ChangePasswordResponse()

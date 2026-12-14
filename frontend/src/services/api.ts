@@ -243,6 +243,13 @@ class ApiClient {
       return this.request<UserProfileResponse>('/auth/me');
     },
 
+    changePassword: async (currentPassword: string, newPassword: string): Promise<{ status: string }> => {
+      return this.request<{ status: string }>('/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      });
+    },
+
     logout: async (): Promise<LogoutResponse> => {
       try {
         const res = await this.request<LogoutResponse>('/auth/logout', {
@@ -631,6 +638,15 @@ class ApiClient {
       return this.request<import('../types/staff').StaffMember>(`/staff/${userId}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
+      });
+    },
+    resetPassword: async (
+      userId: string,
+      temporaryPassword: string
+    ): Promise<import('../types/staff').StaffMember> => {
+      return this.request<import('../types/staff').StaffMember>(`/staff/${userId}/reset-password`, {
+        method: 'POST',
+        body: JSON.stringify({ temporary_password: temporaryPassword }),
       });
     },
   };

@@ -51,6 +51,7 @@ const createMockAuth = (user: UserProfileResponse): AuthContextType => ({
   login: vi.fn(),
   logout: vi.fn(),
   clearError: vi.fn(),
+  refreshUser: vi.fn(),
   hasRole: (r: string) => user.roles.includes(r as any),
 });
 

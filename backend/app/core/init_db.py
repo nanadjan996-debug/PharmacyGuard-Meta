@@ -8,6 +8,7 @@ from app.core.database import engine, Base, SessionLocal
 # Import all models to ensure metadata registration
 import app.models  # noqa: F401
 from app.core.seed_data import seed_database, seed_system_roles
+from app.core.bootstrap import bootstrap_chief_account
 
 
 def _bool_default(is_postgres: bool, value: bool) -> str:
@@ -99,6 +100,8 @@ def _ensure_schema_columns(target_engine: Engine = engine) -> None:
                 conn.execute(text("ALTER TABLE users ADD COLUMN qualification VARCHAR(100)"))
             if "last_login_at" not in user_cols:
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN last_login_at {ts_col}"))
+            if "must_change_password" not in user_cols:
+                conn.execute(text(f"ALTER TABLE users ADD COLUMN must_change_password BOOLEAN DEFAULT {bool_false} NOT NULL"))
             if "is_demo" not in user_cols:
                 conn.execute(text(f"ALTER TABLE users ADD COLUMN is_demo BOOLEAN DEFAULT {bool_false} NOT NULL"))
 
@@ -274,6 +277,7 @@ def ensure_runtime_schema() -> None:
     db = SessionLocal()
     try:
         seed_system_roles(db)
+        bootstrap_chief_account(db)
     finally:
         db.close()
 
@@ -292,6 +296,7 @@ def init_database(seed_demo: bool | None = None) -> dict[str, int]:
     db = SessionLocal()
     try:
         roles_added = seed_system_roles(db)
+        bootstrap_chief_account(db)
         if should_seed:
             print("Seeding controlled demonstration dataset (is_demo=True)...")
             stats = seed_database(db)

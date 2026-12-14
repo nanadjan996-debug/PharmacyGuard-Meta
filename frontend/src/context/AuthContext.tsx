@@ -15,6 +15,7 @@ export interface AuthContextType {
   login: (credentials: LoginRequest) => Promise<UserProfileResponse>;
   logout: () => Promise<void>;
   clearError: () => void;
+  refreshUser: () => Promise<void>;
   hasRole: (role: string) => boolean;
 }
 
@@ -123,6 +124,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   }, [token]);
 
+  const refreshUser = useCallback(async (): Promise<void> => {
+    const profile = await api.auth.me();
+    setUser(profile);
+  }, []);
+
   const hasRole = useCallback(
     (role: string): boolean => {
       if (!user || !user.roles) return false;
@@ -140,6 +146,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     login,
     logout,
     clearError,
+    refreshUser,
     hasRole,
   };
 

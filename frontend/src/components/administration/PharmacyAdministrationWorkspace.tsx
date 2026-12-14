@@ -52,6 +52,8 @@ export const PharmacyAdministrationWorkspace: React.FC = () => {
   const [roleDrafts, setRoleDrafts] = useState<Record<string, StaffRoleId[]>>({});
   const [activeDrafts, setActiveDrafts] = useState<Record<string, boolean>>({});
   const [createForm, setCreateForm] = useState<StaffCreatePayload>(emptyCreateForm);
+  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
+  const [resetPasswordDraft, setResetPasswordDraft] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -115,7 +117,7 @@ export const PharmacyAdministrationWorkspace: React.FC = () => {
       await api.staff.create(createForm);
       setCreateForm(emptyCreateForm);
       await loadData();
-      setSuccessMessage('Staff account created. Share the initial password securely with the team member.');
+      setSuccessMessage('Staff account created. Share the temporary password securely; the team member will choose their own at first sign-in.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to create staff account.');
     } finally {
@@ -138,6 +140,23 @@ export const PharmacyAdministrationWorkspace: React.FC = () => {
       setSuccessMessage(`Staff account @${updated.username} updated.`);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Failed to update staff account.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const resetPassword = async (member: StaffMember) => {
+    setIsSaving(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const updated = await api.staff.resetPassword(member.id, resetPasswordDraft);
+      setStaff((previous) => previous.map((entry) => (entry.id === member.id ? updated : entry)));
+      setResetTargetId(null);
+      setResetPasswordDraft('');
+      setSuccessMessage(`Temporary password set for @${updated.username}. They must choose a new password at next sign-in.`);
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'Failed to reset password.');
     } finally {
       setIsSaving(false);
     }
@@ -343,6 +362,11 @@ export const PharmacyAdministrationWorkspace: React.FC = () => {
                           <p className="mt-1 text-xs text-slate-500">
                             Last login: {member.last_login_at ? new Date(member.last_login_at).toLocaleString() : 'Never'}
                           </p>
+                          {member.must_change_password && (
+                            <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                              Temporary password: awaiting password change
+                            </p>
+                          )}
                         </div>
                         <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                           <input
@@ -374,6 +398,55 @@ export const PharmacyAdministrationWorkspace: React.FC = () => {
                             </label>
                           ))}
                       </div>
+                      {editable && (
+                        <div className="mt-3">
+                          {resetTargetId === member.id ? (
+                            <div className="flex flex-wrap items-end gap-2">
+                              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                Temporary password (12+ characters)
+                                <input
+                                  type="password"
+                                  autoComplete="new-password"
+                                  minLength={12}
+                                  value={resetPasswordDraft}
+                                  onChange={(event) => setResetPasswordDraft(event.target.value)}
+                                  className="mt-1 block w-64 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                                />
+                              </label>
+                              <Button
+                                size="sm"
+                                disabled={isSaving || resetPasswordDraft.length < 12}
+                                onClick={() => void resetPassword(member)}
+                              >
+                                Set temporary password
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isSaving}
+                                onClick={() => {
+                                  setResetTargetId(null);
+                                  setResetPasswordDraft('');
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={isSaving}
+                              onClick={() => {
+                                setResetTargetId(member.id);
+                                setResetPasswordDraft('');
+                              }}
+                            >
+                              Reset password
+                            </Button>
+                          )}
+                        </div>
+                      )}
                       <div className="mt-3 flex items-center justify-between gap-3">
                         {!editable && (
                           <p className="text-xs text-slate-500">

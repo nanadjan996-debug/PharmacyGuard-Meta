@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdvisoryBanner } from './components/common/AdvisoryBanner';
 import { Header } from './components/common/Header';
 import { LoginView } from './components/auth/LoginView';
+import { ChangePasswordView } from './components/auth/ChangePasswordView';
 import { Stage1WorkspaceShell } from './components/dashboard/Stage1WorkspaceShell';
 import { AccessDeniedView } from './components/common/AccessDeniedView';
 import { PharmacyAdministrationWorkspace } from './components/administration/PharmacyAdministrationWorkspace';
@@ -105,7 +106,11 @@ const MainLayout: React.FC = () => {
       <AdvisoryBanner />
 
       {/* Main Content Area */}
-      {isAuthenticated ? (
+      {isAuthenticated && user?.must_change_password ? (
+        <main className="flex-1 flex flex-col">
+          <ChangePasswordView />
+        </main>
+      ) : isAuthenticated ? (
         <>
           <Header
             currentWorkspace={activeWorkspace}

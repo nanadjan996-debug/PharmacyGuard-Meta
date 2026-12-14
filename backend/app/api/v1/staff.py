@@ -11,7 +11,7 @@ from app.api.deps import get_db, require_pharmacy_admin
 from app.core.security import hash_password
 from app.models.audit import AuditEvent
 from app.models.user import Role, User, UserRole
-from app.schemas.staff import StaffCreate, StaffResponse, StaffUpdate
+from app.schemas.staff import StaffCreate, StaffPasswordReset, StaffResponse, StaffUpdate
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,7 @@ def _staff_response(user: User) -> StaffResponse:
         qualification=user.qualification,
         roles=_role_ids(user),
         is_active=user.is_active,
+        must_change_password=user.must_change_password,
         last_login_at=user.last_login_at,
         created_at=user.created_at,
     )
@@ -138,6 +139,7 @@ def create_staff(
         qualification=payload.qualification.strip() if payload.qualification else None,
         is_active=True,
         is_demo=False,
+        must_change_password=True,
         roles=[UserRole(role=role) for role in roles],
     )
     db.add(user)
@@ -237,6 +239,36 @@ def update_staff(
     if "role_ids" in fields:
         audit_details["roles"] = sorted(target_roles)
     _add_audit_event(db, current_user, "STAFF_ACCOUNT_UPDATED", user, audit_details)
+    db.commit()
+    db.refresh(user)
+    return _staff_response(user)
+
+
+@router.post("/{user_id}/reset-password", response_model=StaffResponse)
+def reset_staff_password(
+    user_id: str,
+    payload: StaffPasswordReset,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_pharmacy_admin),
+) -> StaffResponse:
+    """Set a temporary password for a team member, who must replace it at next sign-in."""
+    if user_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Use the change-password option to change your own password.",
+        )
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff account not found.")
+    actor_roles = {user_role.role_id for user_role in current_user.roles}
+    if "chief_pharmacist" not in actor_roles and set(_role_ids(user)).intersection(PRIVILEGED_ROLES):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the Chief Pharmacist may reset privileged staff accounts.",
+        )
+    user.hashed_password = hash_password(payload.temporary_password)
+    user.must_change_password = True
+    _add_audit_event(db, current_user, "STAFF_PASSWORD_RESET", user, {"must_change_password": True})
     db.commit()
     db.refresh(user)
     return _staff_response(user)
