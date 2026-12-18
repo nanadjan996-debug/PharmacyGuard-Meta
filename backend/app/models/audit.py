@@ -3,6 +3,9 @@ import uuid
 from sqlalchemy import String, DateTime, ForeignKey, Text, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from app.core.tenancy import tenant_fk_column
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
 class AuditEvent(Base):
@@ -28,6 +31,8 @@ class AuditEvent(Base):
     entity_type: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     entity_id: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     details: Mapped[str] = mapped_column(Text, nullable=False)  # JSON-encoded payload
+    # NULL for platform-level and unauthenticated events; tenants never see those rows.
+    pharmacy_id: Mapped[str | None] = tenant_fk_column()
     ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
 
     actor: Mapped["User | None"] = relationship("User")

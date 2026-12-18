@@ -8,16 +8,19 @@ import uuid
 from sqlalchemy import String, Integer, DateTime, Date, ForeignKey, Index, Boolean, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class InventorySupplier(Base):
+class InventorySupplier(TenantMixin, Base):
     """
     Wholesale suppliers and distributors for community pharmacy procurement.
     """
     __tablename__ = "inventory_suppliers"
+    __table_args__ = (UniqueConstraint("pharmacy_id", "name", name="uq_suppliers_pharmacy_name"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    name: Mapped[str] = mapped_column(String(150), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(150), index=True, nullable=False)
     contact_person: Mapped[str | None] = mapped_column(String(100), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     email: Mapped[str | None] = mapped_column(String(100), nullable=True)
@@ -32,7 +35,7 @@ class InventorySupplier(Base):
     batches: Mapped[list["InventoryBatch"]] = relationship("InventoryBatch", back_populates="supplier")
 
 
-class InventoryMedicine(Base):
+class InventoryMedicine(TenantMixin, Base):
     """
     Catalogue definition of pharmaceutical products stocked by the community pharmacy.
     Separates general drug formulation specifications from individual manufacturing lots/batches.
@@ -81,7 +84,7 @@ class InventoryMedicine(Base):
         return self.total_stock_available <= self.reorder_threshold
 
 
-class InventoryBatch(Base):
+class InventoryBatch(TenantMixin, Base):
     """
     Physical lot/batch tracking with manufacturing batch number, expiration date,
     unit acquisition cost, unit selling price, and real-time remaining units.
@@ -148,7 +151,7 @@ class InventoryBatch(Base):
         return self.batch_status == "ACTIVE" and not self.is_expired and self.quantity_remaining > 0
 
 
-class InventoryMovement(Base):
+class InventoryMovement(TenantMixin, Base):
     """
     Immutable ledger of all stock additions, deductions, adjustments, and returns.
     Enforces complete auditability under statutory pharmacy regulations.

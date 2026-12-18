@@ -3,9 +3,11 @@ import uuid
 from sqlalchemy import String, Integer, Float, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class CommunityConsultation(Base):
+class CommunityConsultation(TenantMixin, Base):
     """Walk-in community pharmacy counter consultation record.
     
     Adheres strictly to Act 843 data minimality and synthetic testing guardrails.
@@ -13,9 +15,10 @@ class CommunityConsultation(Base):
     are collected or stored during development.
     """
     __tablename__ = "community_consultations"
+    __table_args__ = (UniqueConstraint("pharmacy_id", "consultation_number", name="uq_consultations_pharmacy_number"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    consultation_number: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    consultation_number: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     patient_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("patients.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -94,7 +97,7 @@ class CommunityConsultation(Base):
     )
 
 
-class CommunityConsultationItem(Base):
+class CommunityConsultationItem(TenantMixin, Base):
     """Medication planned or dispensed during counter consultation."""
     __tablename__ = "community_consultation_items"
 
@@ -120,7 +123,7 @@ class CommunityConsultationItem(Base):
     )
 
 
-class CommunityFinding(Base):
+class CommunityFinding(TenantMixin, Base):
     """Clinical finding or red flag surfaced during counter consultation."""
     __tablename__ = "community_findings"
 
@@ -164,12 +167,13 @@ class ClinicalRuleMeta(Base):
     )
 
 
-class CommunityPrescriptionScan(Base):
+class CommunityPrescriptionScan(TenantMixin, Base):
     """Workflow B: Community Prescription OCR scan & human confirmation record."""
     __tablename__ = "community_prescription_scans"
+    __table_args__ = (UniqueConstraint("pharmacy_id", "scan_number", name="uq_scans_pharmacy_number"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    scan_number: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    scan_number: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     patient_identifier: Mapped[str] = mapped_column(String(50), default="PT-RX-SCAN", nullable=False)
     patient_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     patient_age: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -209,7 +213,7 @@ class CommunityPrescriptionScan(Base):
     )
 
 
-class CommunityPrescriptionScanItem(Base):
+class CommunityPrescriptionScanItem(TenantMixin, Base):
     """Prescription item extracted by OCR and confirmed through the 7-Field Human Gate."""
     __tablename__ = "community_prescription_scan_items"
 

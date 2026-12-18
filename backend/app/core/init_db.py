@@ -4,7 +4,8 @@ from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
 from app.config import settings
-from app.core.database import engine, Base, SessionLocal
+from app.core.database import engine, migration_engine, Base, SessionLocal
+from app.core.rls import ensure_row_level_security
 # Import all models to ensure metadata registration
 import app.models  # noqa: F401
 from app.core.seed_data import seed_database, seed_system_roles
@@ -182,6 +183,83 @@ def _ensure_schema_columns(target_engine: Engine = engine) -> None:
     ]:
         if not insp.has_table(model_cls.__tablename__):
             model_cls.__table__.create(bind=target_engine, checkfirst=True)
+    _ensure_tenant_schema(target_engine)
+
+
+# Tables whose rows are protected by immutability triggers; the triggers are dropped only
+# for the one-off backfill below and are recreated by _ensure_ledger_immutability_triggers.
+_TRIGGER_GUARDED = {
+    "audit_events": ("trg_audit_events_no_update", "trg_audit_events_no_delete"),
+    "inventory_movements": ("trg_inventory_movements_no_update", "trg_inventory_movements_no_delete"),
+}
+
+
+def _ensure_tenant_schema(target_engine: Engine = engine) -> None:
+    """
+    Upgrade a single-pharmacy database to the multi-pharmacy layout.
+
+    Adds pharmacy_id to every tenant table and assigns all existing rows to the
+    installation's existing pharmacy (the first pharmacy_profile row, created if absent).
+    Idempotent: does nothing once every tenant table has the column.
+    NOTE: databases created before multi-tenancy keep their old global UNIQUE constraints
+    (for example on prescription_number). New databases get per-pharmacy constraints.
+    """
+    from sqlalchemy.orm import Session as OrmSession
+    from app.core.tenancy import tenant_table_names, unscoped
+    from app.models.pharmacy_profile import PharmacyProfile
+    from app.models.sequence import SequenceCounter
+
+    insp = inspect(target_engine)
+    if not insp.has_table("pharmacy_profile"):
+        return
+
+    # Counters are re-derived from existing rows, so the legacy table can simply be rebuilt.
+    if insp.has_table("id_sequences"):
+        seq_cols = [c["name"] for c in insp.get_columns("id_sequences")]
+        if "pharmacy_id" not in seq_cols:
+            with target_engine.begin() as conn:
+                conn.execute(text("DROP TABLE id_sequences"))
+            SequenceCounter.__table__.create(bind=target_engine, checkfirst=True)
+
+    pending = [
+        table
+        for table in tenant_table_names()
+        if insp.has_table(table) and "pharmacy_id" not in [c["name"] for c in insp.get_columns(table)]
+    ]
+    if not pending:
+        return
+
+    with OrmSession(target_engine) as session, unscoped(session):
+        default = session.query(PharmacyProfile).order_by(PharmacyProfile.created_at).first()
+        if default is None:
+            default = PharmacyProfile(
+                name="Default Pharmacy",
+                license_number="PENDING",
+                superintendent_pharmacist_name="PENDING",
+                superintendent_pharmacist_pin="PENDING",
+                address="PENDING",
+                locality="PENDING",
+                phone="PENDING",
+                email="pending@example.invalid",
+            )
+            session.add(default)
+            session.commit()
+        default_id = default.id
+
+    is_postgres = target_engine.dialect.name == "postgresql"
+    with target_engine.begin() as conn:
+        for table in pending:
+            conn.execute(
+                text(f"ALTER TABLE {table} ADD COLUMN pharmacy_id VARCHAR(36) REFERENCES pharmacy_profile(id)")
+            )
+            for trigger in _TRIGGER_GUARDED.get(table, ()):
+                suffix = f" ON {table}" if is_postgres else ""
+                conn.execute(text(f"DROP TRIGGER IF EXISTS {trigger}{suffix}"))
+            conn.execute(
+                text(f"UPDATE {table} SET pharmacy_id = :pid WHERE pharmacy_id IS NULL"),
+                {"pid": default_id},
+            )
+            conn.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_pharmacy_id ON {table} (pharmacy_id)"))
 
 
 def _ensure_ledger_immutability_triggers(target_engine: Engine = engine) -> None:
@@ -269,11 +347,22 @@ def _ensure_ledger_immutability_triggers(target_engine: Engine = engine) -> None
                 """))
 
 
+def _prepare_schema() -> None:
+    """Create/upgrade tables, triggers and RLS policies using the owner connection."""
+    Base.metadata.create_all(bind=migration_engine)
+    _ensure_schema_columns(migration_engine)
+    _ensure_ledger_immutability_triggers(migration_engine)
+    if migration_engine.dialect.name == "postgresql":
+        if not ensure_row_level_security(migration_engine, settings.DATABASE_APP_ROLE):
+            raise RuntimeError(
+                f"Row Level Security could not be installed: database role "
+                f"{settings.DATABASE_APP_ROLE!r} does not exist. Refusing to start without it."
+            )
+
+
 def ensure_runtime_schema() -> None:
     """Verify schema columns, DB triggers, and system roles on application startup without seeding demo data."""
-    Base.metadata.create_all(bind=engine)
-    _ensure_schema_columns(engine)
-    _ensure_ledger_immutability_triggers(engine)
+    _prepare_schema()
     db = SessionLocal()
     try:
         seed_system_roles(db)
@@ -288,9 +377,7 @@ def init_database(seed_demo: bool | None = None) -> dict[str, int]:
     and optionally seed synthetic demonstration data when allowed by environment/flag.
     """
     print("Creating database tables and enforcing constraints...")
-    Base.metadata.create_all(bind=engine)
-    _ensure_schema_columns(engine)
-    _ensure_ledger_immutability_triggers(engine)
+    _prepare_schema()
 
     should_seed = seed_demo if seed_demo is not None else settings.should_seed_demo_data()
     db = SessionLocal()

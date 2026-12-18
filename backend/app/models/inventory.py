@@ -3,14 +3,17 @@ import uuid
 from sqlalchemy import String, Integer, DateTime, Date, ForeignKey, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class InventoryItem(Base):
+class InventoryItem(TenantMixin, Base):
     __tablename__ = "inventory_items"
+    __table_args__ = (UniqueConstraint("pharmacy_id", "medication_id", name="uq_inventory_items_pharmacy_medication"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     medication_id: Mapped[str] = mapped_column(
-        String(50), ForeignKey("medication_references.id", ondelete="RESTRICT"), unique=True, nullable=False, index=True
+        String(50), ForeignKey("medication_references.id", ondelete="RESTRICT"), nullable=False, index=True
     )
     location: Mapped[str] = mapped_column(String(100), default="Central Pharmacy Carousel A", nullable=False)
     quantity_on_hand: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -35,7 +38,7 @@ class InventoryItem(Base):
         return self.quantity_on_hand <= self.reorder_threshold
 
 
-class InventoryTransaction(Base):
+class InventoryTransaction(TenantMixin, Base):
     __tablename__ = "inventory_transactions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

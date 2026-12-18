@@ -8,9 +8,11 @@ import uuid
 from sqlalchemy import String, Integer, DateTime, ForeignKey, Text, Boolean, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class DispensingTransaction(Base):
+class DispensingTransaction(TenantMixin, Base):
     """
     Physical dispensing encounter linked to an approved clinical consultation or verified prescription scan.
     Deducts stock atomically upon transition to DISPENSED.
@@ -18,7 +20,7 @@ class DispensingTransaction(Base):
     __tablename__ = "dispensing_transactions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    transaction_number: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    transaction_number: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     patient_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("patients.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -70,6 +72,7 @@ class DispensingTransaction(Base):
     )
 
     __table_args__ = (
+        UniqueConstraint("pharmacy_id", "transaction_number", name="uq_dispensing_pharmacy_number"),
         Index(
             "uq_dispensing_transactions_scan_id",
             "prescription_scan_id",
@@ -80,7 +83,7 @@ class DispensingTransaction(Base):
     )
 
 
-class DispensingItem(Base):
+class DispensingItem(TenantMixin, Base):
     """
     Individual medication item in a dispensing encounter, allocated to a specific inventory batch.
     """
@@ -107,15 +110,16 @@ class DispensingItem(Base):
     batch: Mapped["InventoryBatch"] = relationship("InventoryBatch", back_populates="dispensing_items")
 
 
-class DispensingReturn(Base):
+class DispensingReturn(TenantMixin, Base):
     """Audited customer-return or full-reversal event; returned products are dispositioned explicitly."""
     __tablename__ = "dispensing_returns"
+    __table_args__ = (UniqueConstraint("pharmacy_id", "idempotency_key", name="uq_returns_pharmacy_idempotency"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     dispensing_transaction_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("dispensing_transactions.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    idempotency_key: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(80), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     policy_at_return: Mapped[str] = mapped_column(String(30), nullable=False)
     is_reversal: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -131,7 +135,7 @@ class DispensingReturn(Base):
     )
 
 
-class DispensingReturnItem(Base):
+class DispensingReturnItem(TenantMixin, Base):
     """Quantity returned from a dispensed line and its final inventory disposition."""
     __tablename__ = "dispensing_return_items"
 

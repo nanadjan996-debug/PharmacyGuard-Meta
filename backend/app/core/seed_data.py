@@ -21,6 +21,7 @@ from app.models.review import PharmacistReview, ReviewFinding
 from app.models.audit import AuditEvent
 from app.models.education import EducationalCase
 from app.models.pharmacy_profile import PharmacyProfile
+from app.core.tenancy import pharmacy_scope, unscoped
 from app.models.patient_registry import Patient, PatientClinicalFact, PatientMedicationRecord
 from app.models.multi_batch_inventory import (
     InventorySupplier,
@@ -59,7 +60,44 @@ def seed_system_roles(db: Session) -> int:
     return added
 
 
+DEMO_PHARMACY_ID = "pharm-demo-0001"
+
+
+def ensure_demo_pharmacy(db: Session) -> str:
+    """Return the id of the demonstration pharmacy, creating it if needed."""
+    with unscoped(db):
+        existing = db.query(PharmacyProfile).filter(PharmacyProfile.is_demo.is_(True)).first()
+        if existing:
+            return existing.id
+        db.add(
+            PharmacyProfile(
+                id=DEMO_PHARMACY_ID,
+                name="PharmacyGuard Community Health Pharmacy (Demo)",
+                license_number="PC-GH-2026-DEMO-0042",
+                superintendent_pharmacist_name="Dr. Sarah Lin, PharmD",
+                superintendent_pharmacist_pin="PHARM-PCGH-88219",
+                address="Plot 14, Independence Avenue, Osu, Accra, Ghana",
+                locality="Accra Metropolitan",
+                phone="+233 30 277 8899",
+                email="dispensary@pharmacyguard.demo",
+                is_active=True,
+                is_demo=True,
+            )
+        )
+        db.commit()
+    return DEMO_PHARMACY_ID
+
+
 def seed_database(db: Session) -> dict[str, int]:
+    """
+    Idempotent demonstration seeder. All demo records belong to the demonstration pharmacy,
+    never to a real pharmacy.
+    """
+    demo_id = ensure_demo_pharmacy(db)
+    with pharmacy_scope(db, demo_id):
+        return _seed_demo_data(db)
+
+def _seed_demo_data(db: Session) -> dict[str, int]:
     """
     Idempotent demonstration database seeder.
     Checks for the existence of records by unique identifiers and inserts only missing entities.

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, get_current_user_allow_password_change, security_scheme
 from app.config import settings
 from app.core.http import get_client_ip
+from app.core.tenancy import unscoped
 from app.core.security import verify_password, create_access_token, decode_access_token, get_token_identifier
 from app.models.user import User
 from app.models.audit import AuditEvent
@@ -72,6 +73,16 @@ def login(
     request: Request,
     db: Session = Depends(get_db),
 ) -> TokenResponse:
+    # Login is the one place that must find a user before any pharmacy is known.
+    with unscoped(db):
+        return _perform_login(login_data, request, db)
+
+
+def _perform_login(
+    login_data: LoginRequest,
+    request: Request,
+    db: Session,
+) -> TokenResponse:
     """
     Authenticate a user with username and password.
     Returns signed JWT access token and user profile with server-verified roles.
@@ -97,6 +108,7 @@ def login(
             entity_type="User",
             entity_id=login_data.username,
             details=json.dumps({"reason": "invalid_credentials", "attempted_username": login_data.username}),
+            pharmacy_id=user.pharmacy_id if user else None,
             ip_address=client_ip,
         )
         db.add(audit_event)
@@ -121,6 +133,7 @@ def login(
                 entity_type="User",
                 entity_id=user.id,
                 details=json.dumps({"reason": "demo_account_disabled"}),
+                pharmacy_id=user.pharmacy_id,
                 ip_address=client_ip,
             )
         )
@@ -141,6 +154,7 @@ def login(
             entity_type="User",
             entity_id=user.id,
             details=json.dumps({"reason": "account_inactive"}),
+            pharmacy_id=user.pharmacy_id,
             ip_address=client_ip,
         )
         db.add(audit_event)
@@ -168,6 +182,7 @@ def login(
         actor_username=user.username,
         actor_role=",".join(roles),
         action="LOGIN_SUCCESS",
+        pharmacy_id=user.pharmacy_id,
         entity_type="User",
         entity_id=user.id,
         details=json.dumps({"roles": roles}),

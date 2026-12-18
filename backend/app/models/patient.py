@@ -3,13 +3,16 @@ import uuid
 from sqlalchemy import String, Boolean, DateTime, Date, Float, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class SyntheticPatient(Base):
+class SyntheticPatient(TenantMixin, Base):
     __tablename__ = "synthetic_patients"
+    __table_args__ = (UniqueConstraint("pharmacy_id", "mrn", name="uq_synthetic_patients_pharmacy_mrn"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    mrn: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    mrn: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     first_name: Mapped[str] = mapped_column(String(50), nullable=False)
     last_name: Mapped[str] = mapped_column(String(50), nullable=False)
     date_of_birth: Mapped[date] = mapped_column(Date, nullable=False)
@@ -32,7 +35,7 @@ class SyntheticPatient(Base):
     )
 
 
-class PatientDiagnosis(Base):
+class PatientDiagnosis(TenantMixin, Base):
     __tablename__ = "patient_diagnoses"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -47,7 +50,7 @@ class PatientDiagnosis(Base):
     patient: Mapped["SyntheticPatient"] = relationship("SyntheticPatient", back_populates="diagnoses")
 
 
-class PatientAllergy(Base):
+class PatientAllergy(TenantMixin, Base):
     __tablename__ = "patient_allergies"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

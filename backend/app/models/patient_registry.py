@@ -8,9 +8,11 @@ import uuid
 from sqlalchemy import String, Boolean, DateTime, Date, Integer, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class Patient(Base):
+class Patient(TenantMixin, Base):
     """
     Persistent community patient master index.
     Allows community pharmacies to identify returning patients and retain longitudinal records.
@@ -18,7 +20,7 @@ class Patient(Base):
     __tablename__ = "patients"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    patient_identifier: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    patient_identifier: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
@@ -55,11 +57,12 @@ class Patient(Base):
     )
 
     __table_args__ = (
+        UniqueConstraint("pharmacy_id", "patient_identifier", name="uq_patients_pharmacy_identifier"),
         Index("ix_patients_name_lookup", "last_name", "first_name"),
     )
 
 
-class PatientClinicalFact(Base):
+class PatientClinicalFact(TenantMixin, Base):
     """
     Epistemic clinical facts linked to a patient profile.
     Follows the canonical 5-state clinical epistemic model:
@@ -88,7 +91,7 @@ class PatientClinicalFact(Base):
     patient: Mapped["Patient"] = relationship("Patient", back_populates="clinical_facts")
 
 
-class PatientMedicationRecord(Base):
+class PatientMedicationRecord(TenantMixin, Base):
     """
     Chronic or active home regimen medications reported or dispensed for a patient.
     """

@@ -1,4 +1,4 @@
-﻿"""First-run chief bootstrap, forced password change, self-service change, and chief reset."""
+"""First-run chief bootstrap, forced password change, self-service change, and chief reset."""
 import uuid
 
 from fastapi.testclient import TestClient
@@ -11,6 +11,7 @@ from app.core.database import Base
 from app.core.http import get_client_ip  # noqa: F401
 from app.core.security import verify_password
 from app.core.seed_data import seed_system_roles
+from app.core.tenancy import unscoped
 from app.models.audit import AuditEvent
 from app.models.user import User
 
@@ -56,14 +57,17 @@ def test_bootstrap_creates_chief_who_must_change_password(monkeypatch):
     monkeypatch.setattr(settings, "BOOTSTRAP_CHIEF_PASSWORD", "FirstRunPassword123!")
     db = _fresh_session()
     assert bootstrap_chief_account(db) is True
-    user = db.query(User).filter_by(username="superintendent").one()
-    assert user.must_change_password is True
-    assert [r.role_id for r in user.roles] == ["chief_pharmacist"]
-    assert verify_password("FirstRunPassword123!", user.hashed_password)
-    assert db.query(AuditEvent).filter_by(action="CHIEF_ACCOUNT_BOOTSTRAPPED").count() == 1
+    with unscoped(db):
+        user = db.query(User).filter_by(username="superintendent").one()
+        assert user.must_change_password is True
+        assert [r.role_id for r in user.roles] == ["chief_pharmacist"]
+        assert verify_password("FirstRunPassword123!", user.hashed_password)
+        assert user.pharmacy_id is not None
+        assert db.query(AuditEvent).filter_by(action="CHIEF_ACCOUNT_BOOTSTRAPPED").count() == 1
     # Idempotent: a chief now exists, so nothing else is created or overwritten.
     assert bootstrap_chief_account(db) is False
-    assert db.query(User).count() == 1
+    with unscoped(db):
+        assert db.query(User).count() == 1
 
 
 def test_bootstrap_skips_when_unset_or_password_weak(monkeypatch):
@@ -74,7 +78,8 @@ def test_bootstrap_skips_when_unset_or_password_weak(monkeypatch):
     monkeypatch.setattr(settings, "BOOTSTRAP_CHIEF_USERNAME", "chief")
     monkeypatch.setattr(settings, "BOOTSTRAP_CHIEF_PASSWORD", "short")
     assert bootstrap_chief_account(db) is False
-    assert db.query(User).count() == 0
+    with unscoped(db):
+        assert db.query(User).count() == 0
 
 
 def test_new_staff_must_change_password_before_using_the_app(client):

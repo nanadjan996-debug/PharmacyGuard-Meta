@@ -10,9 +10,12 @@ services:
       # Trust exactly one proxy hop (Render's load balancer) for X-Forwarded-For in audit logs.
       - key: TRUSTED_PROXY_COUNT
         value: "1"
-      # NOTE: the free plan has an ephemeral filesystem. Set DATABASE_URL to a managed Postgres
-      # instance (or use a paid plan with a persistent disk) or SQLite data and the audit trail
-      # are lost on every redeploy.
+      # Supabase Postgres. Copy both values from backend/.env into the Render dashboard.
+      # DATABASE_URL = restricted app role (RLS applies); MIGRATION_DATABASE_URL = owner (schema only).
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
       # First-run Chief Pharmacist (superintendent). Created only if no chief exists yet.
       # Set BOOTSTRAP_CHIEF_PASSWORD (12+ chars) in the Render dashboard; the chief must
       # replace it at first sign-in, then creates logins for the rest of the team.

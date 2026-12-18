@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import text, desc
 from sqlalchemy.orm import Session
+from app.core.tenancy import require_pharmacy_id
 
 
 def _get_existing_max_suffix(db: Session, model_cls, column_attr, prefix: str) -> int:
@@ -31,6 +32,7 @@ def next_sequence_number(
     Atomically increment and return a unique formatted identifier (`{prefix}{val:0{padding}d}`).
     Uses single-statement UPSERT + RETURNING so concurrent transactions cannot collide.
     """
+    pharmacy_id = require_pharmacy_id(db)
     existing_max = 0
     if model_cls is not None and column_attr is not None:
         existing_max = _get_existing_max_suffix(db, model_cls, column_attr, prefix)
@@ -40,9 +42,9 @@ def next_sequence_number(
 
     stmt = text(
         """
-        INSERT INTO id_sequences (prefix, last_value, updated_at)
-        VALUES (:prefix, :start_value, :updated_at)
-        ON CONFLICT (prefix)
+        INSERT INTO id_sequences (pharmacy_id, prefix, last_value, updated_at)
+        VALUES (:pharmacy_id, :prefix, :start_value, :updated_at)
+        ON CONFLICT (pharmacy_id, prefix)
         DO UPDATE SET
             last_value = CASE
                 WHEN id_sequences.last_value < :existing_max THEN :existing_max + 1
@@ -55,6 +57,7 @@ def next_sequence_number(
     next_val = db.execute(
         stmt,
         {
+            "pharmacy_id": pharmacy_id,
             "prefix": prefix,
             "start_value": start_value,
             "existing_max": existing_max,

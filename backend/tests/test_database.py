@@ -3,9 +3,13 @@ import pytest
 from datetime import date
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from app.core.database import SessionLocal, get_db_context, Base, engine
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+from app.core.database import Base
+from app.core.init_db import _ensure_ledger_immutability_triggers
+from app.core.tenancy import set_pharmacy
 from app.core.security import verify_password
-from app.core.seed_data import seed_database
+from app.core.seed_data import DEMO_PHARMACY_ID, seed_database
 from app import models as _models  # noqa: F401
 from app.models.user import User, Role, UserRole
 from app.models.patient import SyntheticPatient, PatientDiagnosis, PatientAllergy
@@ -18,15 +22,27 @@ from app.models.education import EducationalCase, StudentSubmission
 
 
 @pytest.fixture(scope="module")
-def db_session():
-    """Module-level session with initialized and seeded data."""
-    Base.metadata.create_all(bind=engine)
-    with get_db_context() as db:
-        seed_database(db)
-        yield db
+def db_session(tmp_path_factory):
+    """Module-level session on a throwaway database (never the developer's real one)."""
+    db_file = tmp_path_factory.mktemp("seed_db") / "seed_test.db"
+    test_engine = create_engine(f"sqlite:///{db_file}", connect_args={"check_same_thread": False})
 
+    @event.listens_for(test_engine, "connect")
+    def _fk_pragma(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
-
+    Base.metadata.create_all(bind=test_engine)
+    _ensure_ledger_immutability_triggers(test_engine)
+    session = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)()
+    seed_database(session)
+    set_pharmacy(session, DEMO_PHARMACY_ID)
+    try:
+        yield session
+    finally:
+        session.close()
+        test_engine.dispose()
 
 def test_seed_idempotency(db_session):
     """Running seed_database a second time must not duplicate any records."""

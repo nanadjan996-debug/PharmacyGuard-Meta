@@ -3,6 +3,9 @@ import uuid
 from sqlalchemy import String, Boolean, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from app.core.tenancy import tenant_fk_column
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
 class Role(Base):
@@ -28,6 +31,8 @@ class User(Base):
     qualification: Mapped[str | None] = mapped_column(String(100), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # NULL only for platform-owner accounts, which belong to no pharmacy.
+    pharmacy_id: Mapped[str | None] = tenant_fk_column()
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -40,7 +45,7 @@ class User(Base):
     student_submissions: Mapped[list["StudentSubmission"]] = relationship("StudentSubmission", back_populates="student")
 
 
-class UserRole(Base):
+class UserRole(TenantMixin, Base):
     __tablename__ = "user_roles"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

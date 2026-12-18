@@ -3,13 +3,16 @@ import uuid
 from sqlalchemy import String, Integer, Float, DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class Prescription(Base):
+class Prescription(TenantMixin, Base):
     __tablename__ = "prescriptions"
+    __table_args__ = (UniqueConstraint("pharmacy_id", "prescription_number", name="uq_prescriptions_pharmacy_number"),)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    prescription_number: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    prescription_number: Mapped[str] = mapped_column(String(50), index=True, nullable=False)
     patient_id: Mapped[str] = mapped_column(
         String(36), ForeignKey("synthetic_patients.id", ondelete="CASCADE"), nullable=False, index=True
     )
@@ -44,7 +47,7 @@ class Prescription(Base):
     )
 
 
-class PrescriptionItem(Base):
+class PrescriptionItem(TenantMixin, Base):
     __tablename__ = "prescription_items"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

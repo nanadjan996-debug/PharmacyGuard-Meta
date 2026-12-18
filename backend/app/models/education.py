@@ -3,6 +3,8 @@ import uuid
 from sqlalchemy import String, Integer, Boolean, DateTime, ForeignKey, Text, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
 class EducationalCase(Base):
@@ -30,7 +32,7 @@ class EducationalCase(Base):
     )
 
 
-class StudentSubmission(Base):
+class StudentSubmission(TenantMixin, Base):
     __tablename__ = "student_submissions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

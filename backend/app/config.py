@@ -50,11 +50,18 @@ class Settings(BaseSettings):
     # The account must change this password at first sign-in.
     BOOTSTRAP_CHIEF_USERNAME: str | None = None
     BOOTSTRAP_CHIEF_PASSWORD: str | None = None
+    BOOTSTRAP_PHARMACY_NAME: str = "My Pharmacy"
     BOOTSTRAP_CHIEF_EMAIL: str = "chief@pharmacyguard.local"
     BOOTSTRAP_CHIEF_FULL_NAME: str = "Chief Pharmacist"
 
-    # SQLite Database URL
+    # Runtime connection. On PostgreSQL this must be the restricted application role, which is
+    # subject to Row Level Security. Owner/admin roles bypass RLS and must not be used here.
     DATABASE_URL: str = "sqlite:///./pharmacyguard.db"
+    # Owner connection used only to create/upgrade tables and install RLS policies.
+    # Defaults to DATABASE_URL (fine for SQLite; required separately for PostgreSQL + RLS).
+    MIGRATION_DATABASE_URL: str | None = None
+    # PostgreSQL role the application runs as; RLS policies are granted to this role.
+    DATABASE_APP_ROLE: str = "pharmacyguard_app"
     
     # Security & JWT (Safe default for local development / demo only)
     SECRET_KEY: str = INSECURE_DEV_SECRET_KEY

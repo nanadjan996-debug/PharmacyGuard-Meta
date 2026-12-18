@@ -6,6 +6,8 @@ import jwt
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import decode_access_token, get_token_identifier
+from app.core.tenancy import set_pharmacy, unscoped
+from app.models.pharmacy_profile import PharmacyProfile
 from app.models.user import User
 from app.models.revoked_token import RevokedToken
 
@@ -61,7 +63,14 @@ def get_current_user_allow_password_change(
         )
 
     # Trust ONLY the server-side database record for user existence, active status, and assigned roles
-    user = db.query(User).filter_by(id=user_id).first()
+    # The user record is what establishes the pharmacy, so it is looked up across pharmacies.
+    with unscoped(db):
+        user = db.query(User).filter_by(id=user_id).first()
+        pharmacy = (
+            db.query(PharmacyProfile).filter_by(id=user.pharmacy_id).first()
+            if user is not None and user.pharmacy_id
+            else None
+        )
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -75,6 +84,20 @@ def get_current_user_allow_password_change(
             detail="User account is inactive",
         )
 
+    # Every account must belong to an active pharmacy; anything else is refused (fail closed).
+    if pharmacy is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is not linked to a pharmacy",
+        )
+    if not pharmacy.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This pharmacy account is suspended",
+        )
+
+    # From here on every query on this session is confined to the user's own pharmacy.
+    set_pharmacy(db, pharmacy.id)
     return user
 
 

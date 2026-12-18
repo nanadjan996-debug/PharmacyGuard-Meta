@@ -3,9 +3,11 @@ import uuid
 from sqlalchemy import String, Boolean, DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
+from sqlalchemy import UniqueConstraint
+from app.core.tenancy import TenantMixin
 
 
-class PharmacistReview(Base):
+class PharmacistReview(TenantMixin, Base):
     __tablename__ = "pharmacist_reviews"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -29,7 +31,7 @@ class PharmacistReview(Base):
     )
 
 
-class ReviewFinding(Base):
+class ReviewFinding(TenantMixin, Base):
     __tablename__ = "review_findings"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -57,7 +59,7 @@ class ReviewFinding(Base):
     prescription: Mapped["Prescription"] = relationship("Prescription", back_populates="findings")
 
 
-class EscalationResolution(Base):
+class EscalationResolution(TenantMixin, Base):
     __tablename__ = "escalation_resolutions"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

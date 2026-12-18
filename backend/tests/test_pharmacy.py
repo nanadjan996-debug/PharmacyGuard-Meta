@@ -10,26 +10,21 @@ def _chief_headers(client: TestClient) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def test_pharmacy_branding_is_public_minimal_and_tracks_profile_changes(client: TestClient):
-    initial = client.get("/api/v1/pharmacy/branding")
-    assert initial.status_code == 200
-    assert set(initial.json()) == {"name"}
-    original_name = initial.json()["name"]
+def test_pharmacy_branding_is_public_neutral_and_reveals_no_pharmacy(client: TestClient):
+    res = client.get("/api/v1/pharmacy/branding")
+    assert res.status_code == 200
+    assert res.json() == {"name": "PharmacyGuard"}
 
+
+def test_chief_updates_only_their_own_pharmacy_profile(client: TestClient):
+    headers = _chief_headers(client)
+    original = client.get("/api/v1/pharmacy/profile", headers=headers).json()["name"]
     updated = client.put(
-        "/api/v1/pharmacy/profile",
-        headers=_chief_headers(client),
-        json={"name": "Community Health Pharmacy"},
+        "/api/v1/pharmacy/profile", headers=headers, json={"name": "Community Health Pharmacy"}
     )
     assert updated.status_code == 200
-
-    branding = client.get("/api/v1/pharmacy/branding")
-    assert branding.status_code == 200
-    assert branding.json() == {"name": "Community Health Pharmacy"}
-
-    restored = client.put(
-        "/api/v1/pharmacy/profile",
-        headers=_chief_headers(client),
-        json={"name": original_name},
-    )
+    assert client.get("/api/v1/pharmacy/profile", headers=headers).json()["name"] == "Community Health Pharmacy"
+    # Public sign-in branding never exposes pharmacy details.
+    assert client.get("/api/v1/pharmacy/branding").json() == {"name": "PharmacyGuard"}
+    restored = client.put("/api/v1/pharmacy/profile", headers=headers, json={"name": original})
     assert restored.status_code == 200

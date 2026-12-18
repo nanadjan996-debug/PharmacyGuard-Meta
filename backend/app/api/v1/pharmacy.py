@@ -17,33 +17,21 @@ router = APIRouter(prefix="/pharmacy", tags=["Pharmacy Profile"])
 
 
 @router.get("/branding", response_model=PharmacyBrandingResponse)
-def get_pharmacy_branding(db: Session = Depends(get_db)) -> PharmacyBrandingResponse:
-    """Expose only the pharmacy display name needed by the sign-in page."""
-    profile = db.query(PharmacyProfile).first()
-    return PharmacyBrandingResponse(name=profile.name if profile and profile.is_active else "PharmacyGuard")
+def get_pharmacy_branding() -> PharmacyBrandingResponse:
+    """
+    Public sign-in branding. The pharmacy is unknown before sign-in and this deployment
+    serves several pharmacies, so it returns the neutral product name and never reveals
+    any pharmacy's details.
+    """
+    return PharmacyBrandingResponse(name="PharmacyGuard")
 
 
-def _get_or_create_profile(db: Session) -> PharmacyProfile:
-    """Ensure pharmacy profile exists."""
+def _get_profile(db: Session) -> PharmacyProfile:
+    """Return the signed-in user's own pharmacy (scoped automatically by the session)."""
     profile = db.query(PharmacyProfile).first()
     if not profile:
-        profile = PharmacyProfile(
-            name="PharmacyGuard Community Health Pharmacy",
-            license_number="PC-GH-2026-COMM-0042",
-            superintendent_pharmacist_name="Dr. Sarah Lin, PharmD",
-            superintendent_pharmacist_pin="PHARM-PCGH-88219",
-            address="Plot 14, Independence Avenue, Osu, Accra, Ghana",
-            locality="Accra Metropolitan",
-            phone="+233 30 277 8899",
-            email="dispensary@pharmacyguard.health.gh",
-            is_active=True,
-            customer_return_policy="QUARANTINE",
-        )
-        db.add(profile)
-        db.commit()
-        db.refresh(profile)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Pharmacy profile not found.")
     return profile
-
 
 @router.get("/profile", response_model=PharmacyProfileResponse)
 def get_pharmacy_profile(
@@ -51,7 +39,7 @@ def get_pharmacy_profile(
     current_user: User = Depends(require_pharmacy_admin),
 ) -> PharmacyProfileResponse:
     """Retrieve pharmacy details and statutory credentials for authorized administrators."""
-    profile = _get_or_create_profile(db)
+    profile = _get_profile(db)
     return PharmacyProfileResponse.model_validate(profile)
 
 
@@ -62,7 +50,7 @@ def update_pharmacy_profile(
     current_user: User = Depends(require_pharmacy_admin),
 ) -> PharmacyProfileResponse:
     """Update operating pharmacy details (requires pharmacy administrator authority)."""
-    profile = _get_or_create_profile(db)
+    profile = _get_profile(db)
     fields = payload.model_dump(exclude_unset=True)
     if "customer_return_policy" in fields and "chief_pharmacist" not in {
         role.role_id for role in current_user.roles

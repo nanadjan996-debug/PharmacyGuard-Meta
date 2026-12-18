@@ -2,6 +2,7 @@
 from datetime import timedelta
 import pytest
 from app.core.security import create_access_token, hash_password
+from app.core.tenancy import unscoped
 from app.models.user import User, UserRole
 from app.models.audit import AuditEvent
 from app.models.prescription import Prescription
@@ -106,11 +107,13 @@ def test_login_unknown_user_returns_identical_generic_error(client, db_session):
     assert res.status_code == 401
     assert res.json()["detail"] == "Invalid username or password"
 
-    audit = (
-        db_session.query(AuditEvent)
-        .filter_by(action="LOGIN_FAILED", actor_username="nonexistent_pharmacist_999")
-        .first()
-    )
+    # Failures for unknown usernames belong to no pharmacy, so only platform-level access sees them.
+    with unscoped(db_session):
+        audit = (
+            db_session.query(AuditEvent)
+            .filter_by(action="LOGIN_FAILED", actor_username="nonexistent_pharmacist_999")
+            .first()
+        )
     assert audit is not None
 
 

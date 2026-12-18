@@ -1,3 +1,4 @@
+import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 from sqlalchemy import create_engine, event
@@ -27,19 +28,27 @@ def _resolve_database_url(database_url: str | URL) -> URL:
 
 # SQLite connection args for multi-threaded access
 database_url = _resolve_database_url(settings.DATABASE_URL)
-connect_args = {"check_same_thread": False} if database_url.get_backend_name() == "sqlite" else {}
 
-engine = create_engine(
-    database_url,
-    connect_args=connect_args,
-    echo=False,
+
+def _make_engine(url: URL) -> Engine:
+    if url.get_backend_name() == "sqlite":
+        return create_engine(url, connect_args={"check_same_thread": False}, echo=False)
+    # pool_pre_ping drops connections the Supabase pooler has closed while idle.
+    return create_engine(url, pool_pre_ping=True, pool_recycle=1800, echo=False)
+
+
+engine = _make_engine(database_url)
+
+# Schema and RLS administration run on the owner connection when one is configured.
+_migration_url = (
+    _resolve_database_url(settings.MIGRATION_DATABASE_URL) if settings.MIGRATION_DATABASE_URL else None
 )
+migration_engine = _make_engine(_migration_url) if _migration_url is not None else engine
 
 # Enforce SQLite foreign key constraints and WAL mode only when using SQLite
 @event.listens_for(Engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
-    url = str(getattr(engine, "url", settings.DATABASE_URL))
-    if not url.startswith("sqlite"):
+    if not isinstance(dbapi_connection, sqlite3.Connection):
         return
     cursor = dbapi_connection.cursor()
     try:

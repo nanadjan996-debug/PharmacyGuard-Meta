@@ -1,4 +1,4 @@
-"""First-run provisioning of the Chief Pharmacist (superintendent) account."""
+"""First-run provisioning of the first pharmacy and its Chief Pharmacist (superintendent)."""
 import json
 import logging
 
@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.security import hash_password
+from app.core.tenancy import unscoped
 from app.models.audit import AuditEvent
+from app.models.pharmacy_profile import PharmacyProfile
 from app.models.user import Role, User, UserRole
 
 logger = logging.getLogger(__name__)
@@ -14,13 +16,23 @@ logger = logging.getLogger(__name__)
 MIN_PASSWORD_LENGTH = 12
 
 
+def _first_real_pharmacy(db: Session) -> PharmacyProfile | None:
+    return (
+        db.query(PharmacyProfile)
+        .filter(PharmacyProfile.is_demo.is_(False))
+        .order_by(PharmacyProfile.created_at)
+        .first()
+    )
+
+
 def bootstrap_chief_account(db: Session) -> bool:
     """
-    Create the first Chief Pharmacist from BOOTSTRAP_CHIEF_* settings.
+    Create the first pharmacy and its Chief Pharmacist from BOOTSTRAP_CHIEF_* settings.
 
-    Does nothing when the settings are unset or when any chief_pharmacist account
-    already exists, so it is safe to run on every startup and never overwrites an
-    account whose password the chief has already changed.
+    Does nothing when the settings are unset or when any chief_pharmacist account already
+    exists in the first pharmacy, so it is safe to run on every startup and never
+    overwrites an account whose password the chief has already changed. Further
+    pharmacies are registered by the platform owner, not through this path.
     """
     username = (settings.BOOTSTRAP_CHIEF_USERNAME or "").strip().lower()
     password = settings.BOOTSTRAP_CHIEF_PASSWORD
@@ -32,38 +44,63 @@ def bootstrap_chief_account(db: Session) -> bool:
             MIN_PASSWORD_LENGTH,
         )
         return False
-    if db.query(UserRole.id).filter(UserRole.role_id == "chief_pharmacist").first():
-        return False
-    if db.query(User.id).filter(User.username == username).first():
-        logger.error("Bootstrap username %r already exists without chief role; skipping.", username)
-        return False
-    role = db.query(Role).filter_by(id="chief_pharmacist").first()
-    if role is None:
-        return False
 
-    user = User(
-        username=username,
-        email=settings.BOOTSTRAP_CHIEF_EMAIL.strip().lower(),
-        full_name=settings.BOOTSTRAP_CHIEF_FULL_NAME.strip() or "Chief Pharmacist",
-        hashed_password=hash_password(password),
-        is_active=True,
-        is_demo=False,
-        must_change_password=True,
-        roles=[UserRole(role=role)],
-    )
-    db.add(user)
-    db.flush()
-    db.add(
-        AuditEvent(
-            actor_id=None,
-            actor_username="system",
-            actor_role="system",
-            action="CHIEF_ACCOUNT_BOOTSTRAPPED",
-            entity_type="User",
-            entity_id=user.id,
-            details=json.dumps({"username": username}),
+    with unscoped(db):
+        role = db.query(Role).filter_by(id="chief_pharmacist").first()
+        if role is None:
+            return False
+        if db.query(User.id).filter(User.username == username).first():
+            logger.error("Bootstrap username %r already exists; skipping.", username)
+            return False
+
+        pharmacy = _first_real_pharmacy(db)
+        if pharmacy is None:
+            pharmacy = PharmacyProfile(
+                name=settings.BOOTSTRAP_PHARMACY_NAME.strip() or "My Pharmacy",
+                license_number="PENDING",
+                superintendent_pharmacist_name=settings.BOOTSTRAP_CHIEF_FULL_NAME.strip() or "Chief Pharmacist",
+                superintendent_pharmacist_pin="PENDING",
+                address="PENDING",
+                locality="PENDING",
+                phone="PENDING",
+                email=settings.BOOTSTRAP_CHIEF_EMAIL.strip().lower(),
+                is_active=True,
+                is_demo=False,
+            )
+            db.add(pharmacy)
+            db.flush()
+        elif (
+            db.query(UserRole.id)
+            .filter(UserRole.role_id == "chief_pharmacist", UserRole.pharmacy_id == pharmacy.id)
+            .first()
+        ):
+            return False
+
+        user = User(
+            username=username,
+            email=settings.BOOTSTRAP_CHIEF_EMAIL.strip().lower(),
+            full_name=settings.BOOTSTRAP_CHIEF_FULL_NAME.strip() or "Chief Pharmacist",
+            hashed_password=hash_password(password),
+            pharmacy_id=pharmacy.id,
+            is_active=True,
+            is_demo=False,
+            must_change_password=True,
+            roles=[UserRole(role=role, pharmacy_id=pharmacy.id)],
         )
-    )
-    db.commit()
+        db.add(user)
+        db.flush()
+        db.add(
+            AuditEvent(
+                actor_id=None,
+                actor_username="system",
+                actor_role="system",
+                action="CHIEF_ACCOUNT_BOOTSTRAPPED",
+                entity_type="User",
+                entity_id=user.id,
+                details=json.dumps({"username": username}),
+                pharmacy_id=pharmacy.id,
+            )
+        )
+        db.commit()
     logger.info("Bootstrapped Chief Pharmacist account %r (password change required).", username)
     return True
