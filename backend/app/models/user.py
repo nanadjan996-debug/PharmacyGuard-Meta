@@ -33,6 +33,8 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # NULL only for platform-owner accounts, which belong to no pharmacy.
     pharmacy_id: Mapped[str | None] = tenant_fk_column()
+    # Platform owner (you): runs the platform, belongs to no pharmacy, never sees patient data.
+    is_platform_owner: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(

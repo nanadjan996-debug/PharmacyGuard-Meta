@@ -8,12 +8,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.api.deps import get_db, get_current_user_allow_password_change, security_scheme
+from app.api.deps import get_db, get_current_user_allow_password_change, role_ids, security_scheme
 from app.config import settings
 from app.core.http import get_client_ip
 from app.core.tenancy import unscoped
 from app.core.security import verify_password, create_access_token, decode_access_token, get_token_identifier
 from app.models.user import User
+from app.models.pharmacy_profile import PharmacyProfile
 from app.models.audit import AuditEvent
 from app.models.revoked_token import RevokedToken
 from app.core.security import hash_password
@@ -96,7 +97,8 @@ def _perform_login(
             headers={"Retry-After": str(settings.LOGIN_LOCKOUT_MINUTES * 60)},
         )
 
-    user = db.query(User).filter_by(username=login_data.username).first()
+    # Usernames are stored lowercase; accept any capitalisation at sign-in (e.g. "Nana").
+    user = db.query(User).filter(func.lower(User.username) == login_data.username.strip().lower()).first()
 
     # Generic rejection for unknown user or incorrect password (prevents username enumeration)
     if not user or not verify_password(login_data.password, user.hashed_password):
@@ -164,8 +166,31 @@ def _perform_login(
             detail="User account is inactive",
         )
 
+    # Staff of a suspended pharmacy cannot sign in (the platform owner belongs to no pharmacy).
+    if not user.is_platform_owner:
+        pharmacy = db.get(PharmacyProfile, user.pharmacy_id) if user.pharmacy_id else None
+        if pharmacy is None or not pharmacy.is_active:
+            db.add(
+                AuditEvent(
+                    actor_id=user.id,
+                    actor_username=user.username,
+                    actor_role="suspended",
+                    action="LOGIN_FAILED",
+                    entity_type="User",
+                    entity_id=user.id,
+                    details=json.dumps({"reason": "pharmacy_suspended"}),
+                    pharmacy_id=user.pharmacy_id,
+                    ip_address=client_ip,
+                )
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This pharmacy account is suspended. Contact the PharmacyGuard administrator.",
+            )
+
     # Load roles strictly from database
-    roles = [ur.role_id for ur in user.roles]
+    roles = role_ids(user)
 
     # Create signed token
     access_token = create_access_token(
@@ -212,7 +237,7 @@ def get_current_user_profile(
     current_user: User = Depends(get_current_user_allow_password_change),
 ) -> UserProfileResponse:
     """Retrieve the current authenticated user's profile and server-verified roles."""
-    roles = [ur.role_id for ur in current_user.roles]
+    roles = role_ids(current_user)
     return UserProfileResponse(
         id=current_user.id,
         username=current_user.username,
@@ -236,7 +261,7 @@ def logout(
     Revoked tokens are invalidated immediately on the server and cannot be reused.
     """
     client_ip = get_client_ip(request)
-    roles = [ur.role_id for ur in current_user.roles]
+    roles = role_ids(current_user)
 
     # Invalidate active JWT token on server
     if credentials and credentials.credentials:
@@ -288,7 +313,7 @@ def change_password(
 ) -> ChangePasswordResponse:
     """Let a signed-in user choose their own password. Clears any temporary-password flag."""
     client_ip = get_client_ip(request)
-    roles = [ur.role_id for ur in current_user.roles]
+    roles = role_ids(current_user)
 
     if _is_login_locked_out(db, current_user.username):
         raise HTTPException(

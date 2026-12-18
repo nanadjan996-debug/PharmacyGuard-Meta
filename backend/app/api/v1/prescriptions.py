@@ -22,6 +22,7 @@ from app.schemas.review import (
 from app.services.verification import VerificationEngine, VerificationResponse
 from app.schemas.ai import AIExplanationResponse
 from app.services import get_ai_service
+from app.services.ai_metering import record_ai_usage
 
 router = APIRouter(prefix="/prescriptions", tags=["Prescriptions & Verification Queue"])
 logger = logging.getLogger("pharmacyguard.prescriptions")
@@ -446,6 +447,7 @@ async def verify_prescription(
             status_detail=str(ai_exc),
         )
     response.ai_explanation = ai_explanation
+    _meter_ai(db, ai_provider, ai_explanation, "prescription_verification", current_user)
 
     # Record append-only audit event
     user_roles = [ur.role_id for ur in current_user.roles]
@@ -502,9 +504,12 @@ async def explain_prescription_findings(
         verif_res = engine.verify(rx.id, persist=True)
         unreviewed_findings = verif_res.findings
 
+    ai_provider = get_ai_service()
     try:
-        ai_provider = get_ai_service()
-        return await ai_provider.generate_explanation(rx, unreviewed_findings)
+        explanation = await ai_provider.generate_explanation(rx, unreviewed_findings)
+        _meter_ai(db, ai_provider, explanation, "prescription_explanation", current_user)
+        db.commit()
+        return explanation
     except Exception as exc:
         logger.error("AI explanation request failed for prescription %s: %s", prescription_id, str(exc), exc_info=True)
         return AIExplanationResponse(
@@ -518,3 +523,17 @@ async def explain_prescription_findings(
             model_name="bedrock",
         )
 
+def _meter_ai(db: Session, provider, explanation, feature: str, user: User) -> None:
+    """Record one AI request against the current pharmacy (tokens only, no clinical content)."""
+    if explanation is None:
+        return
+    record_ai_usage(
+        db,
+        feature=feature,
+        provider=type(provider).__name__.replace("Service", "").lower(),
+        model_id=getattr(explanation, "model_name", None),
+        ai_status=getattr(explanation, "ai_status", "unknown"),
+        input_tokens=getattr(explanation, "_input_tokens", 0),
+        output_tokens=getattr(explanation, "_output_tokens", 0),
+        actor_id=user.id,
+    )

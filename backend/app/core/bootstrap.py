@@ -104,3 +104,55 @@ def bootstrap_chief_account(db: Session) -> bool:
         db.commit()
     logger.info("Bootstrapped Chief Pharmacist account %r (password change required).", username)
     return True
+
+
+def bootstrap_platform_owner(db: Session) -> bool:
+    """
+    Create the platform owner (admin page) account from BOOTSTRAP_PLATFORM_OWNER_* settings.
+
+    Belongs to no pharmacy. Created only when no platform owner exists, so a password the
+    owner has already changed is never overwritten. Must change the password at first sign-in.
+    """
+    username = (settings.BOOTSTRAP_PLATFORM_OWNER_USERNAME or "").strip().lower()
+    password = settings.BOOTSTRAP_PLATFORM_OWNER_PASSWORD
+    if not username or not password:
+        return False
+    if len(password) < MIN_PASSWORD_LENGTH or len(password.encode("utf-8")) > 72:
+        logger.error(
+            "BOOTSTRAP_PLATFORM_OWNER_PASSWORD must be %d-72 bytes long; skipping.", MIN_PASSWORD_LENGTH
+        )
+        return False
+    with unscoped(db):
+        if db.query(User.id).filter(User.is_platform_owner.is_(True)).first():
+            return False
+        if db.query(User.id).filter(User.username == username).first():
+            logger.error("Platform owner username %r is already taken; skipping.", username)
+            return False
+        user = User(
+            username=username,
+            email=settings.BOOTSTRAP_PLATFORM_OWNER_EMAIL.strip().lower(),
+            full_name=username.capitalize(),
+            hashed_password=hash_password(password),
+            pharmacy_id=None,
+            is_platform_owner=True,
+            is_active=True,
+            is_demo=False,
+            must_change_password=True,
+        )
+        db.add(user)
+        db.flush()
+        db.add(
+            AuditEvent(
+                actor_id=None,
+                actor_username="system",
+                actor_role="system",
+                action="PLATFORM_OWNER_BOOTSTRAPPED",
+                entity_type="User",
+                entity_id=user.id,
+                details=json.dumps({"username": username}),
+                pharmacy_id=None,
+            )
+        )
+        db.commit()
+    logger.info("Bootstrapped platform owner account %r (password change required).", username)
+    return True

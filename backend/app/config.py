@@ -50,6 +50,15 @@ class Settings(BaseSettings):
     # The account must change this password at first sign-in.
     BOOTSTRAP_CHIEF_USERNAME: str | None = None
     BOOTSTRAP_CHIEF_PASSWORD: str | None = None
+    # Platform owner account (the admin page). Created at startup only if none exists yet.
+    BOOTSTRAP_PLATFORM_OWNER_USERNAME: str | None = None
+    BOOTSTRAP_PLATFORM_OWNER_PASSWORD: str | None = None
+    BOOTSTRAP_PLATFORM_OWNER_EMAIL: str = "owner@pharmacyguard.local"
+
+    # Estimated AI prices, USD per million tokens: {"model id": [input, output]}. Edit to match
+    # your provider's current price list; models not listed are reported as unpriced.
+    AI_PRICES_USD_PER_MTOK: str = '{"us.anthropic.claude-sonnet-4-6": [3.0, 15.0]}'
+
     BOOTSTRAP_PHARMACY_NAME: str = "My Pharmacy"
     BOOTSTRAP_CHIEF_EMAIL: str = "chief@pharmacyguard.local"
     BOOTSTRAP_CHIEF_FULL_NAME: str = "Chief Pharmacist"

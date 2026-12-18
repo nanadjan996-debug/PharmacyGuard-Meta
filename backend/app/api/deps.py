@@ -6,7 +6,7 @@ import jwt
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import decode_access_token, get_token_identifier
-from app.core.tenancy import set_pharmacy, unscoped
+from app.core.tenancy import UNSCOPED_KEY, set_pharmacy, unscoped
 from app.models.pharmacy_profile import PharmacyProfile
 from app.models.user import User
 from app.models.revoked_token import RevokedToken
@@ -84,7 +84,16 @@ def get_current_user_allow_password_change(
             detail="User account is inactive",
         )
 
-    # Every account must belong to an active pharmacy; anything else is refused (fail closed).
+    # The platform owner belongs to no pharmacy. Its session is explicitly cross-pharmacy
+    # (mirrored into Postgres as app.unscoped) but every pharmacy workspace endpoint
+    # rejects it via get_current_user, and platform endpoints return aggregates only.
+    if user.is_platform_owner:
+        if user.pharmacy_id is not None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid platform account")
+        db.info[UNSCOPED_KEY] = True
+        return user
+
+    # Every other account must belong to an active pharmacy; anything else is refused (fail closed).
     if pharmacy is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -112,7 +121,29 @@ def get_current_user(user: User = Depends(get_current_user_allow_password_change
             status_code=status.HTTP_403_FORBIDDEN,
             detail="PASSWORD_CHANGE_REQUIRED",
         )
+    if user.is_platform_owner:
+        # The platform owner never enters a pharmacy workspace or sees patient data.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Platform accounts cannot access pharmacy workspaces",
+        )
     return user
+
+
+def require_platform_owner(user: User = Depends(get_current_user_allow_password_change)) -> User:
+    """Platform administration: only the platform owner, after choosing their own password."""
+    if not user.is_platform_owner:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Platform owner access required")
+    if user.must_change_password:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="PASSWORD_CHANGE_REQUIRED")
+    return user
+
+
+def role_ids(user: User) -> list[str]:
+    """Roles shown to the client. The platform owner has the single virtual role platform_owner."""
+    if user.is_platform_owner:
+        return ["platform_owner"]
+    return [ur.role_id for ur in user.roles]
 
 
 def require_roles(*allowed_roles: str) -> Callable[[User], User]:

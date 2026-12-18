@@ -29,6 +29,7 @@ from app.models.dispensing import (
     DispensingReturnItem,
 )
 from app.models.sequence import SequenceCounter
+from app.models.ai_usage import AiUsageEvent
 from app.models.community import (
     CommunityConsultation,
     CommunityConsultationItem,
@@ -74,6 +75,7 @@ __all__ = [
     "DispensingReturn",
     "DispensingReturnItem",
     "SequenceCounter",
+    "AiUsageEvent",
     "CommunityConsultation",
     "CommunityConsultationItem",
     "CommunityFinding",

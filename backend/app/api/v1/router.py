@@ -14,6 +14,7 @@ from app.api.v1.inventory_v2 import router as inventory_v2_router
 from app.api.v1.dispensing import router as dispensing_router
 from app.api.v1.staff import router as staff_router
 from app.api.v1.reports import router as reports_router
+from app.api.v1.platform import router as platform_router
 
 api_router = APIRouter()
 
@@ -42,3 +43,4 @@ api_router.include_router(inventory_v2_router)
 api_router.include_router(dispensing_router)
 api_router.include_router(staff_router)
 api_router.include_router(reports_router)
+api_router.include_router(platform_router)

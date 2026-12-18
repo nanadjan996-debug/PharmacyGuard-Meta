@@ -131,7 +131,11 @@ class BedrockService:
                 if "text" in block:
                     raw_content += block["text"]
 
-            return self._validate_and_parse_response(raw_content, findings)
+            parsed = self._validate_and_parse_response(raw_content, findings)
+            usage = response_data.get("usage") or {}
+            parsed._input_tokens = int(usage.get("inputTokens") or 0)
+            parsed._output_tokens = int(usage.get("outputTokens") or 0)
+            return parsed
 
         except asyncio.TimeoutError:
             logger.warning("Bedrock inference timed out after %s seconds", self.timeout_seconds)

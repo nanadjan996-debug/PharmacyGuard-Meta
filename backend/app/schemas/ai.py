@@ -1,6 +1,6 @@
 """Pydantic schemas for Meta Muse Spark Open AI Explanation through Baseten."""
 from typing import Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 
 class FindingExplanation(BaseModel):
@@ -32,6 +32,10 @@ class AIExplanationResponse(BaseModel):
     )
     status_detail: Optional[str] = Field(None, description="Diagnostic detail or failure reason if not available")
     model_name: Optional[str] = Field("meta-models/muse-spark-open", description="Target model identifier")
+    # Token usage reported by the provider; used for metering, never sent to the client.
+    _input_tokens: int = PrivateAttr(default=0)
+    _output_tokens: int = PrivateAttr(default=0)
+
     disclaimer: str = Field(
         default=(
             "AI-generated explanatory assistance only. Non-authoritative clinical decision support. "

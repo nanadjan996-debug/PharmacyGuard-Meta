@@ -108,7 +108,11 @@ class BasetenService:
             if not raw_content and message.get("reasoning_content"):
                 raw_content = message.get("reasoning_content")
 
-            return self._validate_and_parse_response(raw_content, findings)
+            parsed = self._validate_and_parse_response(raw_content, findings)
+            usage = response_data.get("usage") or {}
+            parsed._input_tokens = int(usage.get("prompt_tokens") or 0)
+            parsed._output_tokens = int(usage.get("completion_tokens") or 0)
+            return parsed
 
         except httpx.TimeoutException:
             logger.warning("Baseten inference timed out after %s seconds", self.timeout_seconds)

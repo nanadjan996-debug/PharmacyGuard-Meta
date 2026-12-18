@@ -619,6 +619,46 @@ class ApiClient {
     },
   };
 
+  public platform = {
+    listPharmacies: async (): Promise<import('../types/platform').PlatformPharmacy[]> => {
+      return this.request<import('../types/platform').PlatformPharmacy[]>('/platform/pharmacies');
+    },
+    registerPharmacy: async (
+      payload: import('../types/platform').PharmacyRegistrationPayload
+    ): Promise<import('../types/platform').PharmacyRegistrationResult> => {
+      return this.request<import('../types/platform').PharmacyRegistrationResult>('/platform/pharmacies', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
+    setPharmacyActive: async (
+      pharmacyId: string,
+      isActive: boolean
+    ): Promise<import('../types/platform').PlatformPharmacy> => {
+      return this.request<import('../types/platform').PlatformPharmacy>(
+        `/platform/pharmacies/${encodeURIComponent(pharmacyId)}`,
+        { method: 'PATCH', body: JSON.stringify({ is_active: isActive }) }
+      );
+    },
+    resetChiefPassword: async (
+      pharmacyId: string,
+      userId: string
+    ): Promise<import('../types/platform').ChiefPasswordResetResult> => {
+      return this.request<import('../types/platform').ChiefPasswordResetResult>(
+        `/platform/pharmacies/${encodeURIComponent(pharmacyId)}/reset-chief-password`,
+        { method: 'POST', body: JSON.stringify({ user_id: userId }) }
+      );
+    },
+    usage: async (month: string): Promise<import('../types/platform').PlatformUsageReport> => {
+      return this.request<import('../types/platform').PlatformUsageReport>(
+        `/platform/usage?month=${encodeURIComponent(month)}`
+      );
+    },
+    auditLog: async (limit = 100): Promise<import('../types/platform').PlatformAuditEntry[]> => {
+      return this.request<import('../types/platform').PlatformAuditEntry[]>(`/platform/audit-log?limit=${limit}`);
+    },
+  };
+
   public staff = {
     list: async (): Promise<import('../types/staff').StaffMember[]> => {
       return this.request<import('../types/staff').StaffMember[]>('/staff');

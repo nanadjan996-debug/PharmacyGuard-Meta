@@ -7,6 +7,7 @@ import { ChangePasswordView } from './components/auth/ChangePasswordView';
 import { Stage1WorkspaceShell } from './components/dashboard/Stage1WorkspaceShell';
 import { AccessDeniedView } from './components/common/AccessDeniedView';
 import { PharmacyAdministrationWorkspace } from './components/administration/PharmacyAdministrationWorkspace';
+import { PlatformAdminWorkspace } from './components/platform/PlatformAdminWorkspace';
 import { Loader2 } from 'lucide-react';
 import { UserRole } from './types/api';
 
@@ -110,6 +111,13 @@ const MainLayout: React.FC = () => {
         <main className="flex-1 flex flex-col">
           <ChangePasswordView />
         </main>
+      ) : isAuthenticated && user?.roles.includes('platform_owner') ? (
+        <>
+          <Header />
+          <main className="flex-1 flex flex-col">
+            <PlatformAdminWorkspace />
+          </main>
+        </>
       ) : isAuthenticated ? (
         <>
           <Header
